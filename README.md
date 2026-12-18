@@ -76,6 +76,7 @@ The dataset path is configurable: `configs/config.yaml` → `dataset.root`, or t
 | `reports/` | Validation, exploration, architecture, evaluation reports and figures. |
 | `checkpoints/` | `bce/`, `bce_dice/`, `resnet34_unet/` (config, history, seed, best/last weights) and `best_model.pt` (the selected model plus validation-tuned threshold). |
 | `presentation/` | Academic deck (`.pptx`). |
+| `notebooks/` | `CoralVision_AI_Walkthrough.ipynb`: the whole pipeline explained cell by cell, every line commented, saved with outputs (HTML copy included). |
 | `docs/` | Phase 1-2 report, dataset setup, decision log, deployment guide. |
 
 ## Key decisions (docs/DECISIONS.md)

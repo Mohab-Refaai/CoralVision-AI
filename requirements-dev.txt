@@ -1,0 +1,12 @@
+# Full training / evaluation environment (on top of requirements.txt).
+# For GPU training on Windows/Linux with NVIDIA driver >= CUDA 12.6, install torch from the CUDA index:
+#   pip install --force-reinstall --no-deps "torch==2.11.0+cu126" "torchvision==0.26.0+cu126" --index-url https://download.pytorch.org/whl/cu126
+-r requirements-gradio.txt
+streamlit==1.52.2
+albumentations==2.0.8
+pyarrow==22.0.0
+matplotlib==3.10.8
+pandas==2.3.3
+scikit-image==0.26.0
+pytest
+python-pptx

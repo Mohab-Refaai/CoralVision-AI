@@ -1,0 +1,73 @@
+# CoralVision AI - single source of configuration.
+
+project:
+  name: CoralVision AI
+  seed: 42
+
+dataset:
+  # Root of the local CoralscapesV2 snapshot (folder with data/*.parquet, id2label.json, label2color.json).
+  # Relative paths resolve against the project root. Override with env CORALVISION_DATA_ROOT.
+  root: data/raw/coralscapesV2
+  hf_repo: josauder/coralscapesV2
+  hf_revision: 7adf51d7a4e9e62c0f8913977f17d5fc3a0e38a4   # validated 2026-12-18
+  expected_split_sizes: {train: 1790, validation: 170, test: 473}
+  num_classes: 95          # fine-grained classes, ids 1..95 (id2label.json)
+  unlabeled_id: 0          # pixel value 0 = not annotated
+
+binary_task:
+  # DEC-001 APPROVED by owner 2026-12-18 (chat): coral = alive + bleached, unlabeled ignored.
+  # Rationale: docs/phase-01-02-report.md section 4. Changing these values requires a new owner decision.
+  coral_states: [alive, bleached]
+  unlabeled_policy: ignore
+  ignore_index: 255
+
+preprocess:
+  processed_root: data/processed
+  cache_size: [512, 1024]     # (H, W) cached once: image INTER_AREA downscale, labels nearest
+  input_size: [256, 512]      # (H, W) network input
+  # Per-channel mean/std are computed on the TRAIN split only and stored in data/processed/stats.json.
+
+augment:
+  hflip_p: 0.5
+  vflip_p: 0.5
+  rotate_limit: 15            # degrees; out-of-image mask pixels become ignore_index
+  rotate_p: 0.5
+  brightness_contrast: 0.2
+  brightness_contrast_p: 0.5
+  color_jitter: {brightness: 0.1, contrast: 0.1, saturation: 0.15, hue: 0.03, p: 0.4}
+  crop_scale: [0.6, 1.0]      # RandomResizedCrop area fraction of the cached image
+  crop_ratio: [1.8, 2.2]      # width / height, around the native 2:1
+
+model:
+  arch: unet                  # unet (from scratch) | resnet34_unet (ImageNet encoder)
+  encoder_pretrained: true    # resnet34_unet only
+  normalization: train        # train-split stats; resnet34_unet switches to imagenet automatically
+  in_channels: 3
+  base_filters: 32
+  depth: 4                    # number of down-sampling steps
+
+train:
+  epochs: 40
+  batch_size: 8
+  num_workers: 4
+  lr: 1.0e-3
+  weight_decay: 0.0
+  amp_dtype: bfloat16         # Ampere GPU (RTX 2050, cc 8.6)
+  early_stopping_patience: 8
+  scheduler: {name: reduce_on_plateau, factor: 0.5, patience: 3, min_lr: 1.0e-6}
+  monitor: val_iou            # model selection on validation only
+  dice_weight: 1.0            # used when loss = bce_dice
+  grad_clip: 1.0
+  max_gpu_temp_c: 85          # pause between batches when exceeded
+  checkpoint_dir: checkpoints
+
+postprocess:
+  threshold: 0.5
+  morphology: none            # none | open | close | open_close
+  kernel_size: 5
+  min_region_px: 0            # drop connected components smaller than this (0 = keep all)
+
+app:
+  max_upload_mb: 15
+  allowed_formats: [JPEG, PNG]
+  checkpoint: checkpoints/best_model.pt

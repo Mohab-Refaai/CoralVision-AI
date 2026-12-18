@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+# large / reproducible data (download with docs/DATASET_SETUP.md, rebuild with scripts/prepare_data.py)
+data/raw/
+data/processed/
+# training runs are large; only the selected model is versioned
+checkpoints/*
+!checkpoints/best_model.pt
+deploy/
+reports/logs/
+# local agent instructions
+CLAUDE.md

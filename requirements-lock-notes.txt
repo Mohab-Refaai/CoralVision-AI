@@ -1,0 +1,5 @@
+# Environment notes (not yet a full requirements file; Phase 9 produces requirements.txt)
+# .venv = Python 3.11.8, created with --system-site-packages
+# CUDA torch installed into .venv:
+#   .venv\Scripts\python -m pip install --ignore-installed --no-deps "torch==2.11.0+cu126" "torchvision==0.26.0+cu126" --index-url https://download.pytorch.org/whl/cu126
+# plus: pytest

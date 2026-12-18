@@ -16,6 +16,8 @@ from nbclient import NotebookClient
 import sys  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from notebook_code import CODE  # noqa: E402  (hand-commented cell code: WHAT | WHY on every line)
+from notebook_code_extra import (COMPARE_CODE, LOOP_CODE, RESNET_CODE, RESNET_TRAIN_CODE,  # noqa: E402
+                                 SIDE_CODE, THRESHOLD_CODE)
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "notebooks" / "CoralVision_AI_Walkthrough.ipynb"
@@ -167,15 +169,19 @@ step("8. Checking every output shape",
      CODE[7])
 
 # 9 ---------------------------------------------------------------------------------------------
-step("9. The final model: U-Net with a pre-trained ResNet34 encoder",
-     "Builds the ResNet34-U-Net and prints its parameter count and the output shape of every encoder stage.",
-     "This is the model in the app: the ImageNet-pre-trained encoder already knows edges and textures, which raised test IoU from "
-     "0.302 to 0.522.",
-     "ResNet34-U-Net parameters: 24,349,441, then stem (1, 64, 128, 256) ... layer4 (bottleneck) (1, 512, 8, 16).",
-     "بتبني الـ ResNet34-U-Net وبتطبع عدد الـ parameters ومقاس خرج كل مرحلة في الـ Encoder.",
-     "ده الموديل اللي في الـ app: الـ Encoder المتدرّب على ImageNet عارف الحواف والملمس، فرفع الـ IoU من 0.302 لـ 0.522.",
-     "عدد الـ parameters 24,349,441، وبعدها مقاس كل مرحلة من stem لحد layer4 (bottleneck) (1, 512, 8, 16).",
-     CODE[8])
+step("9. The final model: U-Net with a pre-trained ResNet34 encoder (full code)",
+     "Writes out the complete ResNet34-U-Net (ResNet34 encoder from torchvision + a U-Net decoder with 5 up-steps and skip "
+     "connections), checks it is identical to the trained class, and measures the output shape of every encoder AND decoder block.",
+     "This is the model used in the app. Its encoder was pre-trained on ImageNet, so it already knows edges and textures, which "
+     "raised test IoU from 0.302 (standard U-Net) to 0.522.",
+     "ResNet34-U-Net parameters: 24,349,441, then 11 rows: stem (1, 64, 128, 256), layer1 ... layer4 (bottleneck) (1, 512, 8, 16), "
+     "decoder1 (1, 256, 16, 32) ... decoder5 (1, 16, 256, 512), head (1, 1, 256, 512).",
+     "بتكتب كود الـ ResNet34-U-Net كامل (Encoder هو ResNet34 من torchvision + Decoder فيه 5 مراحل طلوع وskip connections)، "
+     "وبتتأكد إنه نفس الموديل المتدرّب، وبتقيس مقاس خرج كل بلوك في الـ Encoder والـ Decoder.",
+     "ده الموديل اللي في الـ app. الـ Encoder بتاعه متدرّب على ImageNet فعارف الحواف والملمس، وده رفع الـ IoU من 0.302 لـ 0.522.",
+     "عدد الـ parameters 24,349,441، وبعدها 11 سطر: من stem (1, 64, 128, 256) لحد layer4 (1, 512, 8, 16)، ثم decoder1 لحد "
+     "decoder5 (1, 16, 256, 512)، ثم head (1, 1, 256, 512).",
+     RESNET_CODE)
 
 
 md("""
@@ -243,7 +249,7 @@ step("12. Metrics and the Dice–IoU identity",
      CODE[10])
 
 # 12 --------------------------------------------------------------------------------------------
-step("13. One real training step",
+step("13. One real training step: standard U-Net",
      "Loads 4 augmented training images (if the local data cache exists) and runs 3 optimisation steps of a fresh U-Net with BCE+Dice.",
      "Shows the 6 steps of training (zero gradients, forward, loss, backward, clip, update) that run thousands of times in the real training.",
      "step 0 / 1 / 2 with a decreasing loss (about 1.61 → 1.47; fixed seed, so it repeats up to a tiny GPU rounding difference in the last decimal). Without the cache, a note that it is missing.",
@@ -252,8 +258,31 @@ step("13. One real training step",
      "step 0 و1 و2 والـ loss بيقل (حوالي 1.61 لحد 1.47؛ الـ seed ثابت فالأرقام بتتكرر، ماعدا فرق صغير جدًا في آخر رقم عشري على الـ GPU). ولو الـ cache مش موجود هتطلع رسالة بكده.",
      CODE[11])
 
+step("14. One real training step: ResNet34-U-Net",
+     "Runs the same 3 training steps for the ResNet34-U-Net, starting from ImageNet weights, with ImageNet colour normalisation.",
+     "Shows that training the final model is the same procedure; the only differences are the pre-trained encoder and the "
+     "input normalisation (a fair comparison).",
+     "step 0 / 1 / 2 with a decreasing loss (about 1.50 → 1.42). Without the data cache, a note that it is missing.",
+     "بتعمل نفس الـ 3 خطوات تدريب للـ ResNet34-U-Net، بادئة من أوزان ImageNet، وبتوحيد ألوان ImageNet.",
+     "بتوضح إن تدريب الموديل النهائي هو نفس الطريقة بالظبط، والفرق الوحيد هو الـ Encoder المتدرب مسبقًا وتوحيد الألوان (مقارنة عادلة).",
+     "step 0 و1 و2 والـ loss بيقل (حوالي 1.50 لحد 1.42). ولو الـ cache مش موجود هتطلع رسالة بكده.",
+     RESNET_TRAIN_CODE)
+
+step("15. The training loop: validation, scheduler, early stopping, best model",
+     "Runs the real training logic for 3 short epochs on 16 training and 8 validation images: train on all batches, measure "
+     "validation IoU, update the learning-rate scheduler, keep the best weights, and count epochs for early stopping.",
+     "This is the loop that ran for up to 40 epochs on all 1,790 training images (src/training/trainer.py). It explains how the "
+     "best checkpoint was chosen by validation IoU, never by test.",
+     "Three lines 'epoch N: train loss ... | val IoU ... | lr ...' (best epoch marked with *), the best demo IoU and a note. With only 16 images and 3 epochs the validation IoU stays near 0.05: the loop works, but real learning needs the full 40-epoch runs.",
+     "بتشغّل منطق التدريب الحقيقي 3 epochs قصيرين على 16 صورة تدريب و8 validation: تدريب على كل الـ batches، قياس الـ IoU على "
+     "الـ validation، تحديث الـ scheduler، الاحتفاظ بأحسن أوزان، وعدّ الـ epochs للـ early stopping.",
+     "ده نفس الـ loop اللي اشتغل لحد 40 epoch على الـ 1,790 صورة (src/training/trainer.py)، وبيشرح إزاي أحسن checkpoint "
+     "اتختار بالـ validation IoU مش بالـ test.",
+     "3 سطور 'epoch N: train loss ... | val IoU ... | lr ...' (وأحسن epoch عليها *)، وأحسن IoU في التجربة وملاحظة. بـ 16 صورة و3 epochs بس الـ IoU بيفضل حوالي 0.05: الـ loop شغال، لكن التعلم الحقيقي محتاج التدريب الكامل 40 epoch.",
+     LOOP_CODE)
+
 # 13 --------------------------------------------------------------------------------------------
-step("14. The real training curves",
+step("16. The real training curves",
      "Plots validation IoU and training loss per epoch from the saved logs of the three real 40-epoch runs.",
      "Shows the loss comparison (BCE vs BCE+Dice) and the architecture comparison (scratch vs ResNet34) that decided the final model.",
      "Two charts: validation IoU (ResNet34 clearly highest, about 0.50) and training loss going down for each run.",
@@ -262,8 +291,23 @@ step("14. The real training curves",
      "رسمتين: الـ validation IoU (الـ ResNet34 أعلى بوضوح، حوالي 0.50) والـ training loss بينزل في كل تجربة.",
      CODE[12])
 
+step("17. Threshold tuning and model selection (validation only)",
+     "Predicts 20 validation images with the final model, measures the mean IoU at every threshold from 0.10 to 0.90 and picks "
+     "the best; then prints the official sweep over all 170 validation images for both models and shows its chart.",
+     "The threshold turns probabilities into coral / not coral, so it changes every metric. Tuning it on validation (never on "
+     "test) is fair, and the same sweep decided the final model.",
+     "On 20 images the best threshold is 0.80 (IoU 0.544 vs 0.462 at 0.50), with a note that 20 images are too few; then the official "
+     "full-validation result (U-Net 0.25 / 0.354, ResNet34 0.50 / 0.504), which is what was used, then the tuning chart.",
+     "بتتوقع 20 صورة validation بالموديل النهائي، وبتقيس متوسط الـ IoU عند كل عتبة من 0.10 لـ 0.90 وبتختار الأحسن، وبعدين بتطبع "
+     "نتيجة الـ sweep الرسمية على الـ 170 صورة للموديلين وبتعرض رسمتها.",
+     "العتبة هي اللي بتحوّل الاحتمال لمرجان أو لأ، فبتأثر على كل المقاييس. ظبطها على الـ validation (مش الـ test) عادل، ونفس "
+     "الـ sweep ده هو اللي حدد الموديل النهائي.",
+     "على الـ 20 صورة أحسن عتبة 0.80 (IoU 0.544 مقابل 0.462 عند 0.50) مع ملاحظة إن 20 صورة قليلة؛ وبعدها النتيجة الرسمية على "
+     "الـ validation كله (U-Net 0.25 و0.354، ResNet34 0.50 و0.504) وهي اللي اتستخدمت فعلًا، وبعدها رسمة الظبط.",
+     THRESHOLD_CODE)
+
 # 14 --------------------------------------------------------------------------------------------
-step("15. Results on the test set",
+step("18. Results on the test set",
      "Loads the saved test results and prints the metric table for Otsu, the scratch U-Net and ResNet34-U-Net, the selection "
      "reason, the Dice/IoU check and the accuracy trap; then shows the error maps.",
      "These are the official numbers of the project (473 test images from 5 unseen sites, evaluated once after all choices "
@@ -277,8 +321,32 @@ step("15. Results on the test set",
      "«مفيش مرجان»، وبعدها صورة أفضل ووسط وأسوأ توقعات بألوان TP وFP وFN.",
      CODE[13])
 
+step("19. Standard U-Net vs ResNet34-U-Net: the full comparison",
+     "Prints one table comparing the two models on every axis: encoder, normalisation, parameters, size, training time, "
+     "validation IoU before and after threshold tuning, test IoU / Dice / precision / recall, coverage error, CPU and GPU time.",
+     "Answers 'why ResNet34?' with numbers: better on every quality metric AND faster on CPU, even with 3x the parameters.",
+     "A 16-row table (e.g. test IoU 0.302 vs 0.522, CPU time 584 ms vs 369 ms), then the selection rule.",
+     "بتطبع جدول واحد بيقارن الموديلين في كل حاجة: الـ Encoder، والتوحيد، والـ parameters، والحجم، ووقت التدريب، والـ validation "
+     "IoU قبل وبعد ظبط العتبة، والـ IoU والـ Dice والـ precision والـ recall على الـ test، وخطأ التغطية، ووقت الـ CPU والـ GPU.",
+     "بيجاوب على سؤال 'ليه ResNet34؟' بالأرقام: أحسن في كل مقاييس الجودة وكمان أسرع على الـ CPU، رغم إن الـ parameters أكتر 3 مرات.",
+     "جدول من 16 سطر (مثلًا IoU على الـ test 0.302 مقابل 0.522، ووقت الـ CPU 584 مقابل 369 ms)، وبعدها قاعدة الاختيار.",
+     COMPARE_CODE)
+
+step("20. Both models on the same test image",
+     "Loads one test photo with its true mask, runs both trained models at their own tuned thresholds, prints their per-image "
+     "IoU, Dice, precision and recall, and draws the ground truth next to both error maps.",
+     "A direct visual comparison: you can see where the standard U-Net adds false alarms or misses coral compared with ResNet34.",
+     "Two lines (one per model) with threshold, IoU, Dice, precision, recall for this image, then 3 panels: truth, U-Net errors, "
+     "ResNet34 errors. Without the local checkpoints, a note that they are missing.",
+     "بتحمّل صورة test وحقيقتها، وبتشغّل الموديلين كل واحد بعتبته، وبتطبع الـ IoU والـ Dice والـ precision والـ recall لكل موديل "
+     "على الصورة دي، وبترسم الحقيقة جنب خريطتي الأخطاء.",
+     "مقارنة بالعين مباشرة: تشوف فين الـ U-Net العادي بيدّي إنذارات كاذبة أو بيفوّت مرجان مقارنة بالـ ResNet34.",
+     "سطرين (لكل موديل) فيهم العتبة والـ IoU والـ Dice والـ precision والـ recall للصورة دي، وبعدها 3 صور: الحقيقة، وأخطاء "
+     "الـ U-Net، وأخطاء الـ ResNet34. ولو الـ checkpoints مش موجودة هتطلع رسالة بكده.",
+     SIDE_CODE)
+
 # 15 --------------------------------------------------------------------------------------------
-step("16. Inference with the final model + post-processing",
+step("21. Inference with the final model + post-processing",
      "Loads the final checkpoint, predicts the coral probability for the sample photo, thresholds it, measures coverage, regions "
      "and time, and draws the overlay and the mask.",
      "This is exactly what the web app does for every upload: same preprocessing, mask back at the original size, and the "
@@ -291,12 +359,12 @@ step("16. Inference with the final model + post-processing",
      CODE[14])
 
 md("""
-## 17. Deployment
+## 22. Deployment
 - `streamlit_app.py` is the web app: upload or sample → mask, overlay with opacity slider, legend, coverage %, regions,
-  inference time, PNG download. It uses the same `CoralPredictor` and `postprocess` as section 16.
+  inference time, PNG download. It uses the same `CoralPredictor` and `postprocess` as section 21.
 - Live: **https://coralvision-ai.streamlit.app** (CPU, about 0.2 s per image). Code: https://github.com/Mohab-Refaai/CoralVision-AI
 
-<div dir="rtl">الـ app (ملف streamlit_app.py) بيستخدم نفس الكود اللي في قسم 16 بالظبط، ومنشور على Streamlit Cloud ومتاح لأي حد على اللينك،
+<div dir="rtl">الـ app (ملف streamlit_app.py) بيستخدم نفس الكود اللي في قسم 21 بالظبط، ومنشور على Streamlit Cloud ومتاح لأي حد على اللينك،
 وبيشتغل على CPU في حوالي 0.2 ثانية للصورة.</div>
 """)
 

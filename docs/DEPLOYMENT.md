@@ -57,3 +57,10 @@ license: apache-2.0
 4. Wait for the build, then open the Space URL and run each sample. Only then is it "deployed".
 
 Do not upload `data/raw/` or `data/processed/`: they are large, and the dataset is already public on the Hub.
+
+## Live deployment (Streamlit Community Cloud), done 2026-12-18
+
+Hugging Face refused the Gradio Space (`402 Payment Required`: Gradio and Docker Spaces on free CPU now need PRO). The project was therefore deployed with Streamlit:
+- **Code:** https://github.com/Mohab-Refaai/CoralVision-AI (public; includes `checkpoints/best_model.pt`, 93 MB)
+- **App:** https://coralvision-ai.streamlit.app (entry point `streamlit_app.py`, Python 3.11, CPU wheels from `requirements.txt`)
+- **Verified live:** the site22 sample gave 2.7% coverage, 9 regions, and 163 ms inference on CPU, identical to the local run.

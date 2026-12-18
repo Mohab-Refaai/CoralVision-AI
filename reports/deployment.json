@@ -1,0 +1,9 @@
+{
+  "url": "https://coralvision-ai.streamlit.app",
+  "platform": "Streamlit Community Cloud",
+  "repo": "https://github.com/Mohab-Refaai/CoralVision-AI",
+  "python": "3.11",
+  "verified": true,
+  "evidence": "opened in browser 2026-12-18: sample site22 -> 2.7% coverage, 9 regions, 163 ms on CPU (matches local run)",
+  "checked_at": "2026-12-18T21:57:47+00:00"
+}

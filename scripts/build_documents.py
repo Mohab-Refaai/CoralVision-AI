@@ -384,162 +384,247 @@ def build_en() -> Path:
        "version is also included."))
     bl(d, "Limitations: ", "coverage is in pixels and %, not cm²; one seed per run; all runs were still improving at 40 epochs; "
        "validation shares one site with train (test is clean); Red Sea data only.")
+    glossary_page(d, "en")
     out = ROOT / "docs" / "CoralVision_AI_Report_EN.docx"
     d.save(out)
     return out
 
 
-# ================================================================= Arabic
-GLOSSARY = [
-    ("Segmentation", "إن الموديل يدّي كل بكسل تصنيف. هنا السؤال: البكسل ده مرجان ولا لأ."),
-    ("Classification vs Segmentation", "الـ classification بيقول فيه مرجان ولا لأ في الصورة كلها، والـ segmentation بيقول فين بالظبط."),
-    ("Mask", "صورة بنفس المقاس، كل بكسل فيها 1 (مرجان) أو 0 (خلفية)."),
-    ("Unlabeled / Ignore", "بكسلات محدش علّم عليها، فبنشيلها من الـ loss ومن المقاييس."),
-    ("Foreground / Class balance", "الـ foreground هو المرجان، ونسبته من البكسلات اسمها class balance."),
-    ("Train / Validation / Test", "التدريب بيتعلم منه الموديل، والـ validation نختار بيه، والـ test امتحان مرة واحدة."),
-    ("Data leakage", "معلومة من الـ test توصل للتدريب، فالنتيجة تطلع أحلى من الحقيقة."),
-    ("Augmentation", "تغييرات عشوائية على صور التدريب (قلب، لف، إضاءة)، والصورة والـ mask بيتغيروا مع بعض."),
-    ("Normalization", "توحيد قيم الألوان (نطرح المتوسط ونقسم على الانحراف) علشان التدريب يبقى مستقر."),
-    ("Encoder", "الجزء اللي بيصغّر الصورة ويطلّع معاني زي الملمس والشكل."),
-    ("Decoder", "الجزء اللي بيكبّر تاني لحد مقاس الصورة ويطلّع الـ mask."),
-    ("Bottleneck", "أعمق نقطة: أصغر مقاس (16×32) وأكبر عدد قنوات (512)."),
-    ("Skip connection", "وصلة بتنقل التفاصيل الدقيقة من الـ Encoder للـ Decoder، فالحواف تطلع حادة."),
-    ("Convolution 3×3", "فلتر صغير بيعدّي على الصورة ويطلّع خصائص. P=1 بيحافظ على المقاس."),
-    ("Padding same / valid", "same: نزوّد حواف فالمقاس يفضل زي ما هو. valid: من غير حواف فالمقاس يصغر ويحتاج قص."),
-    ("Max pooling", "بياخد أكبر قيمة في كل مربع 2×2، فالمقاس يتقسم على 2 من غير parameters."),
-    ("Transposed convolution", "عكس الـ pooling: بيكبّر المقاس ×2 بأوزان بتتعلم."),
-    ("Stride (S) / Kernel (K)", "S خطوة الفلتر، وK حجمه. المعادلة: ⌊(N−K+2P)/S⌋+1."),
-    ("Sigmoid / Logit", "الـ logit رقم خام، والـ sigmoid بيحوّله لاحتمال من 0 لـ 1."),
-    ("Threshold", "الحد اللي فوقه نقول ده مرجان (عندنا 0.5، اتظبط على الـ validation)."),
-    ("Pre-trained / ImageNet", "موديل متدرب قبل كده على ملايين الصور، فبيبدأ وهو عارف الحواف والألوان."),
-    ("ResNet34", "شبكة من 34 طبقة فيها residual connections، استخدمناها كـ Encoder."),
-    ("Loss", "رقم بيقيس الموديل غلطان قد إيه، والتدريب بيقلّله."),
-    ("BCE", "بتحاسب كل بكسل لوحده، فبتتأثر بإن الخلفية كتير."),
-    ("Dice loss / Jaccard loss", "1−Dice و1−IoU. الاتنين بيقيسوا التداخل، والـ Jaccard أشد في العقاب."),
-    ("Epoch / Learning rate", "الـ Epoch لفة على كل الداتا، والـ learning rate حجم خطوة التعلم."),
-    ("Early stopping / Scheduler", "نوقف لما الـ validation يقف، ونقلّل الـ learning rate لما التحسن يقف."),
-    ("TP / FP / FN / TN", "مرجان صح / إنذار كاذب / مرجان فاته / خلفية صح."),
-    ("Accuracy", "(TP+TN)/الكل. مضللة لما الخلفية كتير."),
-    ("Precision / Recall", "Precision: من اللي قال عليه مرجان، كام صح. Recall: من المرجان الحقيقي، لقط كام."),
-    ("Specificity", "TN/(TN+FP): من الخلفية الحقيقية، عرف كام."),
-    ("IoU = Jaccard", "التداخل ÷ الاتحاد = TP/(TP+FP+FN)."),
-    ("Dice", "2TP/(2TP+FP+FN) = 2·IoU/(1+IoU)، ودايمًا ≥ IoU."),
-    ("Otsu", "طريقة كلاسيكية بتختار عتبة لون أوتوماتيك من الـ histogram."),
-    ("Morphology (open/close)", "open بيشيل النقط الصغيرة، وclose بيملا الخروم."),
-    ("Connected components", "عدّ المناطق المتصلة من المرجان، وأكبر منطقة فيهم."),
-    ("Inference / Latency", "تشغيل الموديل على صورة جديدة، والوقت اللي بياخده بالـ ms."),
+# ================================================================= glossary (page 6 of both reports)
+GLOSSARY = [  # (term, English definition, Arabic definition)
+    ("Segmentation", "Assigning a class to every pixel; here: is this pixel coral or not.",
+     "إعطاء تصنيف لكل بكسل؛ هنا: هل هذا البكسل مرجان أم لا."),
+    ("Classification vs. segmentation", "Classification says whether coral is in the image; segmentation says exactly where.",
+     "التصنيف يقول هل يوجد مرجان في الصورة؛ والتقسيم يحدد مكانه بالضبط."),
+    ("Mask", "An image of the same size where each pixel is 1 (coral) or 0 (background).",
+     "صورة بنفس المقاس، كل بكسل فيها 1 (مرجان) أو 0 (خلفية)."),
+    ("Unlabeled / ignore", "Pixels no annotator labelled; excluded from the loss and all metrics.",
+     "بكسلات لم يتم تعليمها؛ تُستبعد من دالة الخطأ ومن كل المقاييس."),
+    ("Foreground / class balance", "Foreground is coral; its share of pixels is the class balance.",
+     "المقدمة هي المرجان، ونسبتها من البكسلات هي توازن الفئات."),
+    ("Train / validation / test", "Train: the model learns; validation: choices are made; test: one final exam.",
+     "التدريب: يتعلم منه النموذج؛ التحقق: تُتخذ به القرارات؛ الاختبار: امتحان نهائي مرة واحدة."),
+    ("Data leakage", "Test information reaching training or selection, giving optimistic results.",
+     "وصول معلومات من بيانات الاختبار للتدريب أو الاختيار فتظهر نتائج أفضل من الحقيقة."),
+    ("Augmentation", "Random changes to training images (flips, rotation, colour), applied to image and mask together.",
+     "تغييرات عشوائية على صور التدريب (قلب، تدوير، ألوان) تُطبق على الصورة والقناع معًا."),
+    ("Normalisation", "Subtracting the mean and dividing by the standard deviation of each colour channel.",
+     "طرح المتوسط والقسمة على الانحراف المعياري لكل قناة لونية."),
+    ("Encoder", "The contracting path: shrinks the image and extracts features such as texture and shape.",
+     "مسار الانكماش: يصغّر الصورة ويستخرج خصائص مثل الملمس والشكل."),
+    ("Decoder", "The expanding path: enlarges back to the input size and produces the mask.",
+     "مسار التمدد: يكبّر حتى مقاس الدخل وينتج القناع."),
+    ("Bottleneck", "The deepest block: smallest size (16x32), most channels (512).",
+     "أعمق كتلة: أصغر مقاس (16×32) وأكبر عدد قنوات (512)."),
+    ("Skip connection", "Copies fine encoder detail to the decoder so boundaries stay sharp.",
+     "تنقل التفاصيل الدقيقة من المُرمِّز إلى فاك الترميز فتبقى الحواف حادة."),
+    ("Convolution 3x3", "A small learned filter slid over the image; with P=1 the size is kept.",
+     "مرشح صغير يتعلم ويمر على الصورة؛ مع P=1 يبقى المقاس كما هو."),
+    ("Padding same / valid", "'same' adds a border so the size is kept; 'valid' shrinks it and needs cropping.",
+     "same تضيف حواف فيبقى المقاس؛ valid تصغّره وتحتاج قصًّا."),
+    ("Max pooling", "Keeps the largest value in each 2x2 window; halves the size, no parameters.",
+     "يأخذ أكبر قيمة في كل نافذة 2×2؛ ينصّف المقاس بدون معاملات."),
+    ("Transposed convolution", "Learned upsampling that doubles the size.",
+     "تكبير متعلَّم يضاعف المقاس."),
+    ("Kernel K / stride S / padding P", "Filter size, step and border; Output = ⌊(N − K + 2P) / S⌋ + 1.",
+     "حجم المرشح وخطوته والحافة؛ الخرج = ⌊(N − K + 2P) / S⌋ + 1."),
+    ("Logit / sigmoid", "A logit is the raw output; sigmoid turns it into a probability between 0 and 1.",
+     "اللوجِت هو الخرج الخام؛ والسيجمويد يحوّله لاحتمال بين 0 و1."),
+    ("Threshold", "The probability above which a pixel is called coral (0.50, tuned on validation).",
+     "الاحتمال الذي فوقه يُعتبر البكسل مرجانًا (0.50، مضبوط على التحقق)."),
+    ("Pre-trained / ImageNet", "Weights learned before on millions of general photos.",
+     "أوزان تعلمت مسبقًا من ملايين الصور العامة."),
+    ("ResNet34", "A 34-layer network with residual connections, used as our encoder.",
+     "شبكة من 34 طبقة بوصلات متبقية، استخدمناها كمُرمِّز."),
+    ("Loss", "A number measuring how wrong the model is; training minimises it.",
+     "رقم يقيس خطأ النموذج؛ والتدريب يقلّله."),
+    ("BCE", "Binary cross-entropy: scores every pixel separately.",
+     "الإنتروبيا التقاطعية الثنائية: تحاسب كل بكسل على حدة."),
+    ("Dice loss / Jaccard loss", "1 − Dice and 1 − IoU; overlap losses, Jaccard penalises more strongly.",
+     "1 − Dice و1 − IoU؛ دوال خطأ للتداخل، وJaccard أشد عقابًا."),
+    ("Epoch / learning rate", "One pass over all training images / the size of each update step.",
+     "مرور كامل على صور التدريب / حجم خطوة التحديث."),
+    ("Early stopping / scheduler", "Stop when validation stops improving / lower the learning rate on a plateau.",
+     "الإيقاف عند توقف تحسن التحقق / خفض معدل التعلم عند الثبات."),
+    ("TP / FP / FN / TN", "Coral found / false alarm / coral missed / background correct.",
+     "مرجان صحيح / إنذار كاذب / مرجان فائت / خلفية صحيحة."),
+    ("Accuracy", "(TP + TN) / all pixels; misleading when background dominates.",
+     "(TP + TN) / كل البكسلات؛ مضللة عندما تغلب الخلفية."),
+    ("Precision / recall", "Of predicted coral, how much is right / of true coral, how much was found.",
+     "من المرجان المتوقَّع كم صحيح / من المرجان الحقيقي كم وُجد."),
+    ("Specificity", "TN / (TN + FP): how much true background was recognised.",
+     "TN / (TN + FP): كم من الخلفية الحقيقية تم التعرف عليه."),
+    ("IoU = Jaccard", "Overlap / union = TP / (TP + FP + FN); our main metric.",
+     "التقاطع / الاتحاد = TP / (TP + FP + FN)؛ مقياسنا الأساسي."),
+    ("Dice", "2TP / (2TP + FP + FN) = 2·IoU / (1 + IoU); always ≥ IoU.",
+     "2TP / (2TP + FP + FN) = 2·IoU / (1 + IoU)؛ دائمًا ≥ IoU."),
+    ("Otsu", "Classical method choosing a colour threshold automatically from the histogram.",
+     "طريقة كلاسيكية تختار عتبة لون تلقائيًا من المدرج التكراري."),
+    ("Morphology (open / close)", "Opening removes small specks; closing fills small holes.",
+     "الفتح يزيل النقاط الصغيرة؛ والإغلاق يملأ الثقوب الصغيرة."),
+    ("Connected components", "Counting separate coral regions and finding the largest one.",
+     "عدّ مناطق المرجان المنفصلة وإيجاد أكبرها."),
+    ("Inference / latency", "Running the trained model on a new image / the time it takes in ms.",
+     "تشغيل النموذج المدرَّب على صورة جديدة / الزمن المستغرق بالميلي ثانية."),
 ]
 
 
-def build_ar() -> Path:
-    d = new_doc(rtl=True)
-    para(d, "CoralVision AI: ملف المذاكرة والمناقشة", rtl=True, bold=True, size=21, color=ABYSS, after=0)
-    para(d, "كل سؤال في وصف المشروع وإجابته من شغلنا الحقيقي: البايبلاين، الـ U-Net بالتفصيل، النتايج، والمصطلحات", rtl=True,
-         size=11.5, color=MUTED, after=6)
-
-    heading(d, "1. الفكرة والداتا والأسئلة التلاتة", rtl=True)
-    rich(d, [("الفكرة: ", True), ("الـ classification بيقول \"فيه مرجان\"، لكن الـ segmentation بيقول أنهي بكسلات بالظبط مرجان، "
-              "فنقدر نقيس المساحة. الموديل بيدّي كل بكسل 1 (مرجان) أو 0 (خلفية)، وبعدين نحسب نسبة التغطية. ده بيقيس المرجان "
-              "الظاهر بس، مش صحته ولا الابيضاض.", False)], rtl=True)
-    bl(d, "الداتا: ", "CoralscapesV2 من البحر الأحمر على Hugging Face (josauder/coralscapesV2)، والرخصة Apache-2.0. "
-       "فيها 2,433 صورة مقاس 1024×2048 بـ masks لـ 95 نوع، وتقسيم رسمي: 1,790 تدريب، 170 validation، و473 test من 5 أماكن جديدة.", True)
-    bl(d, "ليه اخترناها: ", "التغطية المرجانية أهم مؤشر لصحة الشعاب، والداتا حقيقية ومتعلّم عليها بدقة ومش أوعية دموية.", True)
-    bl(d, "التصنيف الثنائي: ", "44 نوع (مرجان حي + مبيّض) = 1، والباقي = 0، والبكسلات من غير تعليم (حوالي 13-15%) بنتجاهلها.", True)
-    bl(d, "ليه U-Net مش YOLO؟ ", "إحنا محتاجين البكسلات بالظبط مش مربع. المرجان شكله مش منتظم وممتد. المربع حوالين "
-       "المرجان هياخد معاه رمل وصخر، فالتغطية هتطلع أكبر من الحقيقة.", True)
-    bl(d, "الـ app بيقيس إيه: ", "عدد بكسلات المرجان، ونسبته من الصورة، ونسبة الخلفية، وعدد المناطق المنفصلة، وأكبر منطقة بالبكسل. "
-       "مش بالمتر، لأن الصور مفيهاش مقياس.", True)
-    bl(d, "الفرق عن مثال الأوعية الدموية: ", f"صور ملونة تحت المية (ألوان متغيرة وعكارة) بدل صور قاع العين؛ "
-       f"المرجان كتل كبيرة مش خطوط رفيعة؛ والمرجان {pct(TRAIN_CORAL)} من بكسلات التدريب و{pct(TEST_CORAL)} في الـ test، بدل 8-12% "
-       "للأوعية، فأقل في عدم التوازن. ده خلانا نختار: مقاس 256×512 بنفس نسبة الصورة، تجاهل البكسلات من غير تعليم، "
-       "augmentation للألوان، BCE+Dice، وEncoder متدرّب مسبقًا لأن صور التدريب قليلة.", True)
-
-    heading(d, "2. البايبلاين خطوة بخطوة", rtl=True)
-    image(d, F / "pipeline.png", 16.5, "شكل 1: من الداتا لحد الـ app. كل اختيار اتعمل على الـ validation، والـ test اتقاس مرة واحدة.", rtl=True)
-    bl(d, "Task 1 استكشاف الداتا: ", f"المرجان {pct(TRAIN_CORAL)} من بكسلات التدريب، و{N_EMPTY} صورة test مفيهاش مرجان خالص. "
-       "معنى كده إن الـ accuracy هتطلع عالية حتى لو الموديل ضعيف، فلازم IoU وDice.", True)
-    bl(d, "Task 2 الـ Baseline: ", f"Otsu، بنحوّل الصورة لقناة لون واحدة وبيختار عتبة أوتوماتيك. اتقاس على نفس صور الـ test: "
-       f"IoU {B['iou']['mean']:.3f}. عيوبه: قاعدة ثابتة ومفيش سياق، فمش بيفرّق بين المرجان والطحالب أو الصخر اللي لونهم قريب، "
-       "وبيقسّم الصورة لمجموعتين حتى لو مفيهاش مرجان.", True)
-
-    heading(d, "3. Task 3: الـ U-Net بالتفصيل (أهم جزء في المناقشة)", rtl=True)
-    bl(d, "الـ Encoder (النزول): ", "4 مراحل، كل مرحلة فيها 2 convolution 3×3 + BatchNorm + ReLU، وبعدين max pooling 2×2. "
-       "كل مرحلة بتقسم الطول والعرض على 2، وبتضاعف القنوات (32، 64، 128، 256). كل ما ننزل، الموديل يشوف مساحة أكبر ويفهم \"إيه ده\".", True)
-    bl(d, "الـ Bottleneck: ", "أعمق block: مقاس 16×32 و512 قناة، فيه أكبر سياق وأقل تفاصيل مكانية.", True)
-    bl(d, "الـ Decoder (الطلوع): ", "4 مراحل، كل مرحلة فيها transposed convolution 2×2 بيضاعف المقاس، وبعدين concat مع "
-       "خريطة الـ Encoder اللي بنفس المقاس، وبعدين 2 convolution 3×3.", True)
-    bl(d, "الـ Skip connections: ", "الـ pooling بيضيّع مكان التفاصيل بالظبط، فالـ skip بينقل التفاصيل الدقيقة من الـ Encoder "
-       "للـ Decoder. كده حدود المرجان بتطلع حادة، والـ gradient بيوصل أسهل للطبقات الأولى.", True)
-    sub(d, f"جدول الطبقات (U-Net من الصفر، الدخل 3×256×512، اتقاس بالكود، {UNET_PARAMS:,} parameter)", rtl=True)
-    table(d, [["الطبقة", "حجم الخرج (C×H×W)", "Params"]] + LAYER_ROWS, [9.6, 4.4, 3.0], rtl=True, size=8.5)
-    bl(d, "التحقق بالمعادلة ⌊(N−K+2P)/S⌋+1: ", "conv 3×3 بـ P=1 وS=1: ⌊(256−3+2)/1⌋+1 = 256، المقاس ثابت. "
-       "max pool بـ K=2 وS=2: ⌊(256−2)/2⌋+1 = 128، المقاس اتقسم على 2. الـ transposed conv: (N−1)·S−2P+K = (16−1)·2+2 = 32، "
-       "المقاس اتضاعف. 4 مرات pooling يعني القسمة على 16، فالمقاس لازم يقبل القسمة على 16 (256 و512 بيقبلوا).", True)
-    sub(d, "ليه اخترنا كده؟ (سؤال أكيد)", rtl=True)
-    bl(d, "Padding = same: ", "المقاسات بين الـ Encoder والـ Decoder بتبقى متساوية، فالـ concat بيتعمل من غير قص، والـ mask "
-       "بيطلع بنفس مقاس الدخل. الـ U-Net الأصلي (valid) كان بيخسر بكسلات ومحتاج crop.", True)
-    bl(d, "Downsampling = max pooling: ", "من غير parameters، وثابت مع الإزاحات الصغيرة، وده الاختيار التقليدي للـ U-Net.", True)
-    bl(d, "Upsampling = transposed convolution: ", "تكبير بيتعلّم، فبيطلّع حواف أدق من nearest أو bilinear الثابتين.", True)
-    bl(d, "Output = قناة واحدة + sigmoid: ", "لأن المهمة ثنائية. الموديل بيطلّع logits، والـ loss هي BCEWithLogits علشان الثبات، "
-       "والـ sigmoid والعتبة بيتعملوا وقت الاستخدام بس. الـ softmax بـ N قنوات بيبقى للتصنيف متعدد الأنواع.", True)
-    bl(d, "الموديل التاني ResNet34-U-Net: ", f"نفس فكرة الـ Decoder بس الـ Encoder هو ResNet34 متدرّب على ImageNet "
-       f"({EFF['resnet34_unet']['params'] / 1e6:.1f} مليون parameter مقابل {EFF['unet']['params'] / 1e6:.1f}). بيصغّر 5 مرات "
-       "(stride-2 convolutions)، فالـ Decoder فيه 5 مراحل طلوع.", True)
-
-    heading(d, "4. Task 4: التدريب ومقارنة الـ Loss", rtl=True)
-    bl(d, "الإعدادات: ", "Adam بـ lr 1e-3، والـ scheduler بيقسم الـ lr على 2 لما الـ validation يقف، وearly stopping، وbatch 8، "
-       "و40 epoch بحد أقصى، وseed 42، ونفس الإعدادات لكل التجارب.", True)
-    bl(d, "المقارنة: ", f"BCE لوحدها جابت IoU {LOSS['bce']['best_val_iou']:.3f} على الـ validation، وBCE+Dice جابت "
-       f"{LOSS['bce_dice']['best_val_iou']:.3f}. السبب إن BCE بتحاسب كل بكسل لوحده، فبتنشغل بالخلفية الكتير، "
-       "لكن Dice بتقيس التداخل مباشرة فمش بتتأثر بالنسبة.", True)
-    bl(d, "Dice loss مقابل Jaccard loss: ", "Dice loss = 1−Dice وJaccard loss = 1−IoU. وبما إن Dice ≥ IoU، فالـ Jaccard loss "
-       "دايمًا أكبر أو مساوي، وتقريبًا الضعف في الأخطاء الصغيرة، يعني بتعاقب أشد خصوصًا في التداخل المتوسط. الاتنين = 0 "
-       "لو الـ mask مظبوط و1 لو مفيش تداخل، والاتنين مش بيعدّوا الـ TN.", True)
-    bl(d, "مقارنة المعماريتين: ", f"بنفس الـ loss والإعدادات: الـ validation IoU كان {TUNE['unet']['val_iou_tuned']:.3f} للـ "
-       f"U-Net من الصفر و{TUNE['resnet34_unet']['val_iou_tuned']:.3f} للـ ResNet34، فاخترنا ResNet34. السبب إن الـ Encoder "
-       "المتدرب مسبقًا عارف الحواف والملمس، فبيحتاج داتا أقل.", True)
-    image(d, F / "training_curves_architectures.png", 12.0, "شكل 2: منحنيات التدريب والـ validation.", rtl=True)
-
-    heading(d, "5. Task 5: التقييم على 473 صورة test (مرة واحدة)", rtl=True)
-    table(d, metrics_rows("ar"), [4.6, 2.2, 3.2, 4.0, 2.6], rtl=True, size=9)
-    bl(d, "الـ Confusion matrix: ", f"TP {CONF['tp'] / TOT * 100:.1f}%، FP {CONF['fp'] / TOT * 100:.1f}%، FN "
-       f"{CONF['fn'] / TOT * 100:.1f}%، TN {CONF['tn'] / TOT * 100:.1f}% من كل بكسلات الـ test.", True)
-    bl(d, "ليه الـ Accuracy ممكن تبقى ممتازة والتداخل وحش: ", f"موديل بيقول \"مفيش مرجان\" دايمًا بياخد accuracy "
-       f"{T['all_background_accuracy']['per_image_mean']:.3f}. ومثال من عندنا: صورة {ACC_TRAP['stem']} (المرجان "
-       f"{ACC_TRAP['gt_coverage'] * 100:.2f}% بس) خدت accuracy {ACC_TRAP['accuracy']:.3f} وIoU {ACC_TRAP['iou']:.3f}، لأن "
-       "الموديل فوّت المرجان القليل اللي فيها لكن الخلفية كلها صح. الـ accuracy بتعدّ الـ TN، والـ IoU والـ Dice لأ.", True)
-    sub(d, "IoU وDice لصور فردية + التحقق من المعادلة", rtl=True)
-    table(d, example_rows("ar"), [4.8, 2.3, 1.9, 1.5, 1.5, 2.4, 1.8], rtl=True, size=8.5)
-    bl(d, "التحقق على كل الصور: ", "Dice = 2·IoU/(1+IoU) وDice ≥ IoU صحيحين في الـ 473 صورة.", True)
-    bl(d, "إمتى بيقربوا وإمتى الفرق يكبر: ", f"متساويين عند 0 و1، وقريبين جدًا في الـ masks الكويسة (IoU 0.92 يقابله Dice 0.958). "
-       f"الفرق أكبر حاجة في التداخل المتوسط: أكبر فرق عندنا {MAX_GAP[0]:.3f} عند IoU {MAX_GAP[1]:.3f}، وده بالظبط اللي النظرية "
-       "بتقوله (IoU = √2−1 ≈ 0.414).", True)
-    bl(d, "المقياس الأساسي IoU: ", "لأنه الأشد والمعتمد في الأبحاث، واخترنا بيه الموديل. بنكتب Dice جنبه، ومبنقارنش Dice بـ IoU أبدًا.", True)
-    image(d, F / "qualitative_predictions.png", 16.0, "شكل 3: خرايط الأخطاء: أخضر مزرق = TP، برتقاني = FP، بنفسجي = FN، رمادي = من غير تعليم.", rtl=True)
-    bl(d, "بيغلط فين وليه: ", "المستعمرات الصغيرة والحواف (التصغير لـ 256×512 بيضيّع تفاصيل)، والمرجان الأبيض المبيّض لأنه أقل من 1% "
-       "من بيانات التدريب (أسوأ صورة فوّتت رأسين مبيّضين)، والمرجان الميت أو الطحالب اللي شبهه، والشعاب البعيدة المغبّشة.", True)
-    bl(d, "Baseline مقابل U-Net (IoU): ", f"Otsu {B['iou']['mean']:.3f}، ثم U-Net من الصفر {m('unet', 'iou'):.3f}، ثم ResNet34 "
-       f"{m(FINAL, 'iou'):.3f}. وخطأ التغطية: {COV['baseline']:.1f}، ثم {COV['unet']:.1f}، ثم {COV[FINAL]:.1f} نقطة. "
-       "والموديل النهائي كسب في الـ 5 أماكن الجديدة.", True)
-
-    heading(d, "6. الـ Post-processing والنشر والسرعة", rtl=True)
-    bl(d, "من الـ mask للأرقام: ", f"احتمال (sigmoid)، ثم عتبة {TUNE[FINAL]['best_threshold']:.2f}، ثم open أو close اختياري، "
-       "ثم شيل المناطق الصغيرة، ثم connected components، والنتيجة: بكسلات المرجان، النسبة، عدد المناطق، وأكبر منطقة.", True)
-    bl(d, "رحلة الطلب: ", "ترفع JPG/PNG أو تختار sample، والسيرفر بيتأكد من النوع والحجم (15 MB) وإن الملف سليم، "
-       "وبيعمل نفس تجهيز التدريب بالظبط، والموديل يتوقع، والـ mask يرجع لمقاس الصورة الأصلي، وبعدين تتحسب الأرقام.", True)
-    bl(d, "الواجهة: ", "الصورة الأصلية والـ overlay جنب بعض، وslider للشفافية، والـ mask الخام مع legend، والنسب، وعدد المناطق، "
-       "وأكبر منطقة، والوقت بالـ ms، وزرار تحميل الـ mask كـ PNG.", True)
-    bl(d, "السرعة: ", f"حوالي {EFF[FINAL]['cpu_latency_ms_median']:.0f} ms للصورة على CPU و{T['gpu_latency_ms_median_end_to_end'][FINAL]:.0f} ms على GPU. "
-       "الموديل بيتحمّل مرة واحدة، ولما تغيّر العتبة أو الشفافية مش بيعيد تشغيل الموديل.", True)
-    bl(d, "الاستضافة: ", (f"الـ app شغال على {APP_URL}." if APP_URL else
-       "الكود على GitHub (github.com/Mohab-Refaai/CoralVision-AI)، والـ app جاهز لـ Streamlit Community Cloud."), True)
-    bl(d, "القيود: ", "التغطية نسبة من الصورة مش متر؛ seed واحد لكل تجربة؛ التدريب وقف عند 40 epoch والموديلات كانت لسه "
-       "بتتحسن؛ والـ validation بيشارك مكان واحد مع التدريب (الـ test نضيف).", True)
+def glossary_page(d, lang: str) -> None:
+    """Glossary on its own page (page 6 of each report)."""
+    rtl = lang == "ar"
     page_break(d)
+    heading(d, "8. Glossary of terms" if not rtl else "8. قاموس المصطلحات", rtl=rtl)
+    head = ["Term", "Meaning"] if not rtl else ["المصطلح", "المعنى"]
+    rows = [head] + [[t, en if not rtl else ar] for t, en, ar in GLOSSARY]
+    table(d, rows, [4.6, 12.4], rtl=rtl, size=8.5)
 
-    heading(d, "7. قاموس المصطلحات", rtl=True)
-    table(d, [["المصطلح", "يعني إيه ببساطة"]] + [[a, b] for a, b in GLOSSARY], [4.6, 12.4], rtl=True, size=9)
-    out = ROOT / "docs" / "CoralVision_AI_Study_Guide_AR.docx"
+
+# ================================================================= Arabic: exact translation of the English report
+def build_ar() -> Path:
+    A = True  # rtl
+    d = new_doc(rtl=True)
+    para(d, "CoralVision AI", rtl=A, bold=True, size=24, color=ABYSS, after=0)
+    para(d, "تقسيم الصور باستخدام U-Net ونشره كتطبيق ويب: قياس تغطية الشعاب المرجانية تحت الماء", rtl=A, size=12.5, color=MUTED, after=6)
+    rich(d, [("الملخص. ", True), (
+        "نقوم بتقسيم كل بكسل من المرجان الظاهر في صور الشعاب تحت الماء، ثم نحوّل القناع إلى أرقام للتغطية. "
+        f"على 473 صورة اختبار من 5 مواقع غوص لم يرها النموذج أثناء التدريب، يحقق النموذج النهائي (U-Net بمُرمِّز ResNet34 "
+        f"مدرَّب مسبقًا على ImageNet) قيمة IoU {m(FINAL, 'iou'):.3f} وDice {m(FINAL, 'dice'):.3f}، مقابل {m('unet', 'iou'):.3f} / "
+        f"{m('unet', 'dice'):.3f} لنموذج U-Net مدرَّب من الصفر، و{B['iou']['mean']:.3f} / {B['dice']['mean']:.3f} لخط الأساس Otsu. "
+        f"ومتوسط خطأ تقدير التغطية {COV[FINAL]:.1f} نقطة مئوية لكل صورة. "
+        + (f"التطبيق المباشر: {APP_URL}." if APP_URL else "التطبيق مبني ومختبَر (Gradio وStreamlit)."), False)], rtl=A)
+
+    heading(d, "1. المشكلة والبيانات والأسئلة الثلاثة", rtl=A)
+    bl(d, "البيانات: ", "CoralscapesV2 (Sauder وآخرون، ورشة ECCV 2026 للرؤية البحرية)، "
+       "https://huggingface.co/datasets/josauder/coralscapesV2، الرخصة Apache-2.0 (يجب ذكر المصدر). 2,433 لقطة فيديو من "
+       "البحر الأحمر بمقاس 1024×2048 مع أقنعة كثيفة على مستوى البكسل لـ 95 فئة. التقسيم الرسمي: تدريب 1,790 (34 موقعًا)، تحقق "
+       "170 (3 مواقع)، اختبار 473 (5 مواقع). تحققنا من كل ملف بسكريبت (النتيجة PASS).", A)
+    bl(d, "لماذا هذه المشكلة: ", "التغطية المرجانية هي المؤشر القياسي لحالة الشعاب، وقياسها يدويًا من الصور بطيء. والبيانات "
+       "حقيقية وعامة ومعلَّمة بكثافة وليست من بيانات الأوعية الدموية للشبكية.", A)
+    bl(d, "الهدف الثنائي: ", "44 فئة (مرجان حي ومبيَّض) = 1، والـ 51 فئة الأخرى = 0. البكسلات ذات الرقم 0 (غير معلَّمة، حوالي "
+       "13-15%) تُتجاهل في دالة الخطأ والمقاييس، لأنها مجهولة وليست خلفية.", A)
+    bl(d, "لماذا U-Net وليس YOLO؟ ", "نحتاج البكسلات بالضبط وليس مربعات. المرجان فئة غير منتظمة الشكل ومتصلة بدون أفراد قابلة "
+       "للعد. المربع حول المستعمرة يغطي أيضًا الرمل والصخر، فتكون التغطية المحسوبة من المربعات أكبر من الحقيقة. أما U-Net فيعطي "
+       "تصنيفًا لكل بكسل، فتصبح التغطية حسابًا دقيقًا للبكسلات.", A)
+    bl(d, "ماذا يقيس التطبيق: ", "عدد بكسلات المرجان، ونسبة التغطية من الصورة (ونسبة الخلفية)، وعدد مناطق المرجان المنفصلة "
+       "(المكونات المتصلة)، وأكبر منطقة بالبكسل. لا توجد مساحة فعلية لأن الصور بلا مقياس.", A)
+    bl(d, "الاختلاف عن مثال الأوعية الدموية: ", "مشاهد ملونة طبيعية تحت الماء (2048×1024، انحراف لوني، عكارة، عمق) بدل صور قاع "
+       "العين؛ كتل كبيرة غير منتظمة بدل خطوط رفيعة بعرض 1-3 بكسل؛ مقدمة تبلغ "
+       f"{pct(TRAIN_CORAL)} (تدريب) و{pct(TEST_CORAL)} (اختبار) من البكسلات المعلَّمة بدل 8-12%؛ 95 فئة مدمجة في فئتين؛ بكسلات "
+       "غير معلَّمة يجب تجاهلها؛ ومواقع جديدة وقت الاختبار. هذا غيّر اختياراتنا: مقاس دخل بنسبة 2:1 (256×512) يحافظ على شكل "
+       "الإطار؛ قناع تجاهل في الخطأ والمقاييس؛ زيادة بيانات للألوان والإضاءة؛ BCE+Dice؛ ومُرمِّز مدرَّب مسبقًا للتعامل مع 1,790 "
+       "صورة تدريب فقط.", A)
+
+    heading(d, "2. المهمة 1: استكشاف البيانات", rtl=A)
+    bl(d, "الحجم: ", "2,433 صورة، كلها 1024×2048 RGB؛ والأقنعة بنفس المقاس (أرقام فئات 8-bit).", A)
+    bl(d, "توازن الفئات: ", f"المرجان يغطي {pct(TRAIN_CORAL)} من بكسلات التدريب المعلَّمة و{pct(TEST_CORAL)} من بكسلات الاختبار؛ "
+       f"وصورة الاختبار الوسيطة فيها 9% مرجان، و{N_EMPTY} صورة اختبار بلا مرجان. إذن المشكلة أقل عدم توازن من الأوعية الدموية "
+       "(8-12%)، لكن الخلفية ما زالت غالبة (حوالي 1:3 إلى 1:6).", A)
+    bl(d, "ماذا يعني ذلك: ", "يمكن للنموذج أن يحقق دقة بكسلات عالية بتوقع الخلفية غالبًا، لذلك نحكم بـ IoU وDice، ونضيف حد "
+       "Dice إلى دالة الخطأ، ونضبط العتبة. بيانات التدريب فيها مرجان أكثر من الاختبار (اختلاف بين المواقع)، مما يدفع النموذج "
+       "للمبالغة في التوقع على المواقع الجديدة.", A)
+    image(d, F / "explore_pixel_balance.png", 14.0, "شكل 1. بكسلات المرجان والخلفية وغير المعلَّمة في كل تقسيم.", rtl=A)
+
+    heading(d, "3. المهمة 2: خط الأساس الكلاسيكي (Otsu)", rtl=A)
+    bl(d, "الطريقة: ", "تحويل كل صورة إلى خاصية لونية واحدة، وتنعيمها، ثم تطبيق عتبة Otsu (العتبة التي تفصل المدرج التكراري "
+       "إلى مجموعتين بأفضل شكل). اختيرت الخاصية والاتجاه على بيانات التحقق من بين 14 خيارًا "
+       f"({T['baseline']['method']}).", A)
+    bl(d, "النتيجة (نفس صور الاختبار ونفس كود المقاييس): ", f"IoU {B['iou']['mean']:.3f}، Dice {B['dice']['mean']:.3f}، الاستدعاء "
+       f"{B['recall']['mean']:.3f} لكن الدقة الإيجابية {B['precision']['mean']:.3f} فقط.", A)
+    bl(d, "القيود: ", "قاعدة يدوية بلا سياق. قطع لوني واحد لا يفرّق بين المرجان والطحالب أو الرمل أو الصخر ذي اللون القريب؛ "
+       "وOtsu يقسم الصورة دائمًا إلى مجموعتين حتى لو لم يوجد مرجان؛ والانحراف اللوني تحت الماء يتغير مع العمق والموقع.", A)
+
+    heading(d, "4. المهمة 3: شبكة U-Net", rtl=A)
+    rich(d, [("المُرمِّز (مسار الانكماش). ", True), ("أربع مراحل، كل منها التفافان 3×3 + BatchNorm + ReLU ثم max pooling 2×2. "
+              "كل مرحلة تنصّف الطول والعرض وتضاعف القنوات (32، 64، 128، 256)، فترى الخصائص الأعمق مساحة أكبر وتصف \"ما الموجود\" "
+              "(الملمس، مرجان أم صخر).", False)], rtl=A)
+    rich(d, [("عنق الزجاجة (Bottleneck). ", True), ("أعمق وأعرض كتلة (512 قناة عند 16×32). تحمل أكبر سياق وأقل تفاصيل مكانية.", False)], rtl=A)
+    rich(d, [("فاك الترميز (مسار التمدد). ", True), ("أربع مراحل، كل منها التفاف منقول 2×2 (خطوة 2) يضاعف المقاس وينصّف القنوات، "
+              "ثم ضمّ (concatenation) مع خريطة المُرمِّز بنفس المقاس، ثم التفافان 3×3.", False)], rtl=A)
+    rich(d, [("وصلات التخطي (Skip connections). ", True), ("الـ pooling يضيّع المواضع الدقيقة. وصلات التخطي تنسخ خصائص المُرمِّز "
+              "عالية الدقة إلى فاك الترميز، فتخرج الحواف حادة، وتعطي التدرجات طريقًا قصيرًا للطبقات الأولى.", False)], rtl=A)
+    sub(d, f"جدول الطبقات (U-Net القياسي، الدخل 3×256×512، مُقاس بالكود؛ {UNET_PARAMS:,} معامل)", rtl=A)
+    table(d, [["الطبقة / الكتلة", "الخرج (C×H×W)", "المعاملات"]] + LAYER_ROWS, [9.6, 4.4, 3.0], rtl=A, size=8.5)
+    rich(d, [("التحقق من المقاسات بالمعادلة Output = ⌊(N − K + 2P) / S⌋ + 1: ", True), (
+        "التفاف 3×3 بـ P=1 وS=1: ⌊(256 − 3 + 2) / 1⌋ + 1 = 256، فالمقاس ثابت. max pool 2×2 بـ P=0 وS=2: ⌊(256 − 2) / 2⌋ + 1 = 128، "
+        "فالمقاس ينتصف. الالتفاف المنقول 2×2 بـ S=2: Output = (N − 1)·S − 2P + K = (16 − 1)·2 + 2 = 32، فالمقاس يتضاعف. "
+        "أربع عمليات pooling تقسم على 2^4 = 16، لذلك يجب أن يكون H وW من مضاعفات 16 (و256 و512 كذلك).", False)], rtl=A)
+    sub(d, "اختيارات التصميم وأسبابها", rtl=A)
+    bl(d, "حشو 'same' (P=1): ", "خرائط المُرمِّز وفاك الترميز لها نفس المقاس، فيتم الضمّ بدون قص. شبكة U-Net الأصلية 'valid' "
+       "تفقد بكسلات مع كل التفاف وتحتاج قصًّا؛ أما مع 'same' فالقناع الناتج بمقاس الدخل كاملًا.", A)
+    bl(d, "التصغير بـ max pooling: ", "بدون معاملات، ومقاوم للإزاحات الصغيرة، وهو الاختيار القياسي في U-Net. (الالتفاف ذو "
+       "الخطوة يضيف معاملات قابلة للتعلم؛ ومُرمِّز ResNet34 عندنا يستخدمه.)", A)
+    bl(d, "التكبير بالالتفاف المنقول: ", "تكبير ×2 متعلَّم، يمكنه أن يجعل الحواف أدق من الاستيفاء الثابت nearest أو bilinear.", A)
+    bl(d, "الخرج قناة واحدة مع sigmoid: ", "المهمة ثنائية (مرجان أو لا). الشبكة تُخرج logits خامًا؛ ودالة الخطأ BCEWithLogits "
+       "(مستقرة عدديًا)، وتُطبَّق sigmoid والعتبة وقت الاستدلال فقط. أما softmax بـ N قنوات فهو للمهام متعددة الفئات.", A)
+    bl(d, "المعمارية الثانية ResNet34-U-Net: ", f"نفس أسلوب فاك الترميز على مُرمِّز ResNet34 مدرَّب مسبقًا على ImageNet "
+       f"({EFF['resnet34_unet']['params'] / 1e6:.1f} مليون معامل مقابل {EFF['unet']['params'] / 1e6:.1f} مليون). يصغّر 5 مرات "
+       "(التفافات بخطوة 2 مع max pool واحد)، فيحتوي فاك الترميز على 5 مراحل تكبير. ويستخدم دخله تطبيع ImageNet.", A)
+
+    heading(d, "5. المهمة 4: التدريب ومقارنة دوال الخطأ", rtl=A)
+    bl(d, "الإعدادات (متطابقة في كل التجارب): ", "التقسيمات الرسمية؛ الصور مخزنة بمقاس 512×1024 ثم 256×512؛ تطبيع محسوب من "
+       "التدريب فقط؛ زيادة بيانات للتدريب فقط (قص وتحجيم عشوائي، قلب، تدوير حتى 15 درجة، سطوع/تباين، تغيير ألوان، تُطبق على "
+       "الصورة والقناع معًا)؛ Adam بمعدل 1e-3؛ ReduceLROnPlateau (×0.5، صبر 3)؛ إيقاف مبكر (صبر 8)؛ دفعة 8؛ bf16؛ حد 40 دورة؛ "
+       "seed 42؛ وأفضل نقطة حفظ حسب IoU التحقق.", A)
+    bl(d, "مقارنة دوال الخطأ على التحقق (U-Net القياسي): ", f"BCEWithLogits وصل إلى IoU {LOSS['bce']['best_val_iou']:.3f} و"
+       f"BCE + Dice وصل إلى {LOSS['bce_dice']['best_val_iou']:.3f}. BCE وحدها تسيطر عليها بكسلات الخلفية السهلة الكثيرة وتبقى "
+       "غير واثقة في المرجان مبكرًا؛ أما حد Dice فيكافئ التداخل مباشرة، فلا يتأثر بنسبة الفئات. استُخدم BCE+Dice في المعماريتين.", A)
+    bl(d, "Dice loss مقابل Jaccard loss: ", "Dice loss = 1 − Dice وJaccard loss = 1 − IoU. وبما أن Dice ≥ IoU، فإن Jaccard loss "
+       "دائمًا أكبر أو مساوٍ، وتقارب ضعف Dice loss في الأخطاء الصغيرة، فهي تعاقب الأخطاء بشدة أكبر خاصة عند التداخل المتوسط. "
+       "كلاهما = 0 لقناع مثالي و1 عند انعدام التداخل، وكلاهما يتجاهل TN. استخدمنا Dice (مع BCE لتدرجات مستقرة لكل بكسل).", A)
+    bl(d, "مقارنة المعماريتين: ", f"بنفس دالة الخطأ والإعدادات، كانت IoU التحقق (مع عتبة مضبوطة على التحقق) "
+       f"{TUNE['unet']['val_iou_tuned']:.3f} لـ U-Net من الصفر و{TUNE['resnet34_unet']['val_iou_tuned']:.3f} لـ "
+       "ResNet34-U-Net. وهذا ما حدد النموذج النهائي (بقاعدة ثابتة قبل الاختبار).", A)
+    image(d, F / "training_curves_architectures.png", 16.0, "شكل 2. منحنيات التدريب والتحقق (الخطأ، IoU، Dice، معدل التعلم).", rtl=A)
+
+    heading(d, "6. المهمة 5: التقييم على بيانات الاختبار (473 صورة، تقييم مرة واحدة)", rtl=A)
+    table(d, metrics_rows("ar"), [4.2, 2.4, 3.6, 3.8, 2.6], rtl=A, size=9)
+    rich(d, [("مصفوفة الالتباس (النموذج النهائي، كل بكسلات الاختبار): ", True), (
+        f"TP {CONF['tp'] / TOT * 100:.1f}%، FP {CONF['fp'] / TOT * 100:.1f}%، FN {CONF['fn'] / TOT * 100:.1f}%، TN {CONF['tn'] / TOT * 100:.1f}% "
+        f"({CONF['tp']:,} / {CONF['fp']:,} / {CONF['fn']:,} / {CONF['tn']:,} بكسل).", False)], rtl=A)
+    bl(d, "لماذا قد تبدو الدقة ممتازة بينما التداخل ضعيف: ", f"نموذج لا يتوقع مرجانًا أبدًا يحقق دقة "
+       f"{T['all_background_accuracy']['per_image_mean']:.3f} على هذه الأقنعة دون أن يجد شيئًا. وفي صورة الاختبار "
+       f"{ACC_TRAP['stem']} (المرجان {ACC_TRAP['gt_coverage'] * 100:.2f}% من الإطار) حقق نموذجنا دقة {ACC_TRAP['accuracy']:.3f} "
+       f"لكن IoU {ACC_TRAP['iou']:.3f}: فاته المرجان القليل هناك، لكن كل البكسلات تقريبًا خلفية صحيحة. الدقة تحسب TN؛ أما IoU "
+       "وDice فلا.", A)
+    sub(d, "IoU وDice لكل صورة، والمتطابقة Dice = 2·IoU / (1 + IoU)", rtl=A)
+    table(d, example_rows("ar"), [5.0, 2.0, 2.0, 1.6, 1.6, 2.4, 1.9], rtl=A, size=8.5)
+    bl(d, "التحقق على كل الصور الـ 473: ", "المتطابقة Dice = 2·IoU/(1+IoU) وDice ≥ IoU صحيحتان في كل صورة "
+       f"({'نعم' if T['dice_iou_identity_holds_every_image'] else 'لا'}).", A)
+    bl(d, "متى يتقاربان ومتى يكبر الفرق: ", "يتساويان عند 0 وعند 1 ويتقاربان في الأقنعة الجيدة جدًا (IoU 0.92 يعطي Dice "
+       f"0.958). ويكون الفرق أكبر عند التداخل المتوسط: أكبر فرق عندنا {MAX_GAP[0]:.3f} عند IoU {MAX_GAP[1]:.3f}، وهو بالضبط ما "
+       "تتوقعه النظرية (IoU = √2 − 1 ≈ 0.414، والفرق 0.172).", A)
+    bl(d, "المقياس الأساسي: IoU (Jaccard). ", "لأنه الأشد، وهو المعيار في أبحاث التقسيم، وهو ما استخدمناه لاختيار النموذج. "
+       "ونكتب Dice بجانبه دائمًا، ولا نقارن أحدهما بالآخر أبدًا.", A)
+    image(d, F / "qualitative_predictions.png", 17.0, "شكل 3. خرائط الأخطاء (النموذج النهائي): أخضر مزرق = TP، برتقالي = FP "
+          "(إنذار كاذب)، بنفسجي = FN (فائت)، رمادي = غير معلَّم. الصفوف: أفضل ووسيط وأسوأ صور اختبار فيها 5% مرجان على الأقل.", rtl=A)
+    bl(d, "أين ولماذا يخطئ: ", "المستعمرات الصغيرة والحواف (الدخل 256×512 يطمس التفاصيل الدقيقة)؛ المرجان الأبيض المبيَّض الذي "
+       "يمثل أقل من 1% من بكسلات التدريب (أسوأ صورة بالأعلى فاتها رأسان مبيَّضان بالكامل)؛ المرجان الميت أو الطحالب التي تشبه "
+       "المرجان الحي؛ والشعاب البعيدة غير الواضحة.", A)
+    bl(d, "خط الأساس مقابل U-Net (نفس الصور، IoU): ", f"Otsu {B['iou']['mean']:.3f} ← U-Net من الصفر {m('unet', 'iou'):.3f} ← "
+       f"ResNet34-U-Net {m(FINAL, 'iou'):.3f}. خطأ التغطية: {COV['baseline']:.1f} ← {COV['unet']:.1f} ← {COV[FINAL]:.1f} "
+       "نقطة مئوية. وعلى مستوى كل موقع جديد، تتراوح IoU للنموذج النهائي بين "
+       f"{min(s[FINAL + '_iou'] for s in SITES):.2f} و{max(s[FINAL + '_iou'] for s in SITES):.2f} ويتفوق على الآخرين في كل موقع.", A)
+
+    heading(d, "7. المعالجة اللاحقة والنشر والسرعة", rtl=A)
+    bl(d, "من القناع إلى الأرقام: ", "احتمال sigmoid ← عتبة (مضبوطة على التحقق: "
+       f"{TUNE[FINAL]['best_threshold']:.2f}) ← فتح مورفولوجي اختياري (يزيل النقاط) أو إغلاق (يملأ الثقوب) ← حذف المناطق الأصغر "
+       "من حد أدنى ← المكونات المتصلة ← بكسلات المرجان، ونسبة التغطية، ونسبة الخلفية، وعدد المناطق، وأكبر منطقة بالبكسل.", A)
+    bl(d, "مسار الطلب: ", "يرفع المستخدم JPG/PNG أو يختار واحدة من 4 صور عينة من الاختبار؛ يتحقق الخادم من الامتداد وحجم الملف "
+       "(15 MB) والصيغة الفعلية والملفات التالفة؛ يطبّق نفس معالجة التدريب بالضبط؛ يتوقع U-Net؛ تُعاد خريطة الاحتمالات إلى "
+       "المقاس الأصلي؛ وتُحسب القياسات وتُعرض.", A)
+    bl(d, "الواجهة: ", "الصورة الأصلية والتراكب الملون جنبًا إلى جنب مع منزلق للشفافية؛ القناع الثنائي الخام مع دليل ألوان؛ نسبة "
+       "التغطية، ونسبة الخلفية، وعدد المناطق، وأكبر منطقة، وزمن الاستدلال بالميلي ثانية؛ وزر لتحميل القناع PNG. (لا يوجد مفتاح "
+       "إظهار لكل فئة لأن المهمة ثنائية.)", A)
+    bl(d, "السرعة: ", f"الوسيط {EFF[FINAL]['cpu_latency_ms_median']:.0f} ms لكل صورة 2048×1024 على CPU و"
+       f"{T['gpu_latency_ms_median_end_to_end'][FINAL]:.0f} ms على GPU من نوع RTX 2050. يُحمَّل النموذج مرة واحدة عند البدء، "
+       "ولا يحدث تدريب داخل التطبيق، وتغيير العتبة أو الشفافية يعيد استخدام التوقع المخزَّن بدل تشغيل الشبكة مرة أخرى.", A)
+    bl(d, "الاستضافة: ", (f"تطبيق Streamlit عام {APP_URL}؛ والكود على GitHub." if APP_URL else
+       "الكود على GitHub (github.com/Mohab-Refaai/CoralVision-AI) مع تطبيق Streamlit لـ Streamlit Community Cloud، ونسخة "
+       "Gradio مضمَّنة أيضًا."), A)
+    bl(d, "القيود: ", "التغطية بالبكسل والنسبة المئوية وليست بالسنتيمتر المربع؛ seed واحد لكل تجربة؛ كل التجارب كانت ما زالت "
+       "تتحسن عند 40 دورة؛ التحقق يشارك موقعًا واحدًا مع التدريب (الاختبار نظيف)؛ بيانات البحر الأحمر فقط.", A)
+    glossary_page(d, "ar")
+    out = ROOT / "docs" / "CoralVision_AI_Report_AR.docx"
     d.save(out)
     return out
 

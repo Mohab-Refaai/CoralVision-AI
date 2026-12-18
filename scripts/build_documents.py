@@ -2,7 +2,7 @@
 
     python scripts/build_documents.py
 -> docs/CoralVision_AI_Report_EN.docx       (answers every task of the project description, English)
--> docs/CoralVision_AI_Study_Guide_AR.docx  (same content explained for studying + glossary, Arabic, RTL)
+-> docs/CoralVision_AI_Report_AR.docx       (exact Arabic translation, RTL; glossary on page 6 of both)
 
 All numbers are read from reports/*.json, reports/*.csv and the model itself (layer shapes via hooks).
 """

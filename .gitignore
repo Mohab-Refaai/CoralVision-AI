@@ -13,3 +13,5 @@ deploy/
 reports/logs/
 # local agent instructions
 CLAUDE.md
+# original dataset frames for local viewing (25 MB; the dataset itself is public on the Hub)
+data/original_examples/*.png

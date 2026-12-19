@@ -165,6 +165,9 @@ def sub(d, text, rtl=False):
     return heading(d, text, rtl=rtl, size=11.5)
 
 
+KEEP_TABLES = False  # switched on while the appendix is written
+
+
 def table(d, rows, widths_cm, rtl=False, size=9.5):
     t = d.add_table(rows=len(rows), cols=len(rows[0]))
     t.style = "Table Grid"
@@ -184,6 +187,10 @@ def table(d, rows, widths_cm, rtl=False, size=9.5):
             if fill:
                 sh = OxmlElement("w:shd"); sh.set(qn("w:val"), "clear"); sh.set(qn("w:color"), "auto"); sh.set(qn("w:fill"), fill)
                 c._tc.get_or_add_tcPr().append(sh)
+    for row in (t.rows[:-1] if KEEP_TABLES else []):   # appendix only: keep rows together -> no orphaned header
+        for c in row.cells:
+            for p_ in c.paragraphs:
+                p_.paragraph_format.keep_with_next = True
     d.add_paragraph().paragraph_format.space_after = Pt(0)
     return t
 
@@ -385,6 +392,7 @@ def build_en() -> Path:
     bl(d, "Limitations: ", "coverage is in pixels and %, not cm²; one seed per run; all runs were still improving at 40 epochs; "
        "validation shares one site with train (test is clean); Red Sea data only.")
     glossary_page(d, "en")
+    technical_summary(d)
     out = ROOT / "docs" / "CoralVision_AI_Report_EN.docx"
     d.save(out)
     return out
@@ -467,6 +475,168 @@ GLOSSARY = [  # (term, English definition, Arabic definition)
     ("Inference / latency", "Running the trained model on a new image / the time it takes in ms.",
      "تشغيل النموذج المدرَّب على صورة جديدة / الزمن المستغرق بالميلي ثانية."),
 ]
+
+
+def iou_chart() -> Path:
+    """Small bar chart of test IoU for the three methods (real numbers) -> reports/figures/iou_comparison.png."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    names = ["Otsu", "U-Net (scratch)", "ResNet34-U-Net"]
+    vals = [B["iou"]["mean"], m("unet", "iou"), m("resnet34_unet", "iou")]
+    fig, ax = plt.subplots(figsize=(6.4, 2.6))
+    bars = ax.barh(names, vals, color=["#f47230", "#257de0", "#00b894"], height=0.55)
+    for b_, v in zip(bars, vals):
+        ax.text(v + 0.01, b_.get_y() + b_.get_height() / 2, f"{v:.3f}", va="center", fontsize=9, color="#191919")
+    ax.set_xlim(0, 0.65); ax.invert_yaxis()
+    ax.set_xlabel("mean IoU over 473 test images (higher is better)")
+    for sp in ("top", "right"):
+        ax.spines[sp].set_visible(False)
+    ax.grid(axis="x", color="#e6e6e6"); ax.set_axisbelow(True)
+    out = F / "iou_comparison.png"
+    fig.savefig(out, dpi=170, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    return out
+
+
+def technical_summary(d) -> None:
+    """Appendix: one-stop technical reference (dataset, models, hyperparameters, metrics, results, pipeline)."""
+    global KEEP_TABLES
+    KEEP_TABLES = True
+    page_break(d)
+    heading(d, "Appendix: CoralVision AI technical summary (quick reference)")
+    para(d, "Everything in one place for revision before the discussion. All numbers are read from the saved result files.",
+         size=10, color=MUTED, after=4)
+    n = {k: VAL[k]["rows_in_files"] for k in ("train", "validation", "test")}
+    tot = sum(n.values())
+    sub(d, "A1. Dataset")
+    table(d, [["Information", "Value"],
+              ["Dataset", "CoralscapesV2 (Red Sea), Hugging Face josauder/coralscapesV2"],
+              ["Total images", f"{tot:,}"], ["Image resolution", "1024 × 2048"],
+              ["Original classes", "95 (+ 0 = unlabeled)"], ["Target classes", "Binary: coral (alive + bleached, 44 classes) / background"],
+              ["Network input resolution", "256 × 512"], ["Licence", "Apache-2.0 (attribution required)"]], [5.0, 12.0], size=9)
+    from src.data.class_mapping import NON_CORAL, coral_ids  # real class groups, not typed numbers
+    n_coral = len(coral_ids(["alive", "bleached"]))
+    table(d, [["Category", "Number of classes", "Target"],
+              ["Alive and bleached coral", f"{n_coral}", "1 (coral)"],
+              ["Everything else (dead / algae-covered coral, sand, rock, fish, water, ...)", f"{95 - n_coral}", "0 (background)"],
+              ["Total", "95", "binary"],
+              ["Unlabeled pixels (id 0, not a class)", "-", "ignored (255) in loss and metrics"]], [9.6, 3.4, 4.0], size=9)
+    table(d, [["Split", "Images", "Share", "Purpose"],
+              ["Train", f"{n['train']:,}", f"{n['train'] / tot:.2%}", "model training"],
+              ["Validation", f"{n['validation']:,}", f"{n['validation'] / tot:.2%}", "model selection and threshold tuning"],
+              ["Test", f"{n['test']:,}", f"{n['test'] / tot:.2%}", "final evaluation, used once (5 unseen dive sites)"],
+              ["Total", f"{tot:,}", "100%", ""]], [3.0, 2.4, 2.4, 9.2], size=9)
+
+    sub(d, "A2. Models")
+    table(d, [["Model", "Architecture / method", "Pre-trained", "Parameters"],
+              ["Otsu baseline", "colour feature + automatic Otsu threshold", "no (no learning)", "none"],
+              ["Standard U-Net", "encoder + bottleneck + decoder + skip connections", "no (from scratch)", f"{EFF['unet']['params']:,}"],
+              ["ResNet34-U-Net (final)", "ResNet34 encoder + U-Net decoder (5 up-steps)", "ImageNet", f"{EFF['resnet34_unet']['params']:,}"]],
+          [4.0, 7.0, 3.0, 3.0], size=9)
+
+    sub(d, "A3. Training hyperparameters")
+    table(d, [["Hyperparameter", "Otsu", "Standard U-Net", "ResNet34-U-Net"],
+              ["Method", "classical", "deep learning", "deep learning"],
+              ["Optimizer", "n/a", "Adam", "Adam"], ["Learning rate", "n/a", "0.001", "0.001"],
+              ["Batch size", "n/a", "8", "8"], ["Epochs", "n/a", "max 40 (ran 40)", "max 40 (ran 40)"],
+              ["Working resolution", "512 × 1024", "256 × 512", "256 × 512"],
+              ["Loss", "n/a", "BCE + Dice", "BCE + Dice"],
+              ["Scheduler", "n/a", "ReduceLROnPlateau (×0.5, patience 3)", "ReduceLROnPlateau (×0.5, patience 3)"],
+              ["Early stopping", "n/a", "patience 8", "patience 8"], ["Random seed", "n/a", "42", "42"],
+              ["Precision", "n/a", "bf16 mixed precision", "bf16 mixed precision"],
+              ["Input normalisation", "n/a", "train-split mean/std", "ImageNet mean/std"],
+              ["Initial weights", "n/a", "random", "ImageNet encoder"],
+              ["Tuned threshold (validation)", "Otsu per image", f"{TUNE['unet']['best_threshold']:.2f}", f"{TUNE['resnet34_unet']['best_threshold']:.2f}"],
+              ["Training time (RTX 2050)", "n/a", f"{EFF['unet']['train_time_min']:.0f} min", f"{EFF['resnet34_unet']['train_time_min']:.0f} min"]],
+          [4.4, 2.6, 5.0, 5.0], size=8.5)
+    bl(d, "Other settings: ", "augmentation on train only (random crop and scale, horizontal and vertical flips, rotation up to "
+       "15°, brightness/contrast, colour jitter); best checkpoint by validation IoU; unlabeled pixels (id 0) ignored in loss and metrics.")
+    bl(d, "Loss: ", "Total = BCE + Dice loss. BCE scores every pixel separately; Dice loss rewards overlap between the predicted "
+       f"and true mask and is insensitive to the class ratio. On validation, BCE+Dice beat BCE alone (IoU {LOSS['bce_dice']['best_val_iou']:.3f} "
+       f"vs {LOSS['bce']['best_val_iou']:.3f}).")
+
+    sub(d, "A4. Evaluation metrics")
+    table(d, [["Metric", "Formula", "Question it answers"],
+              ["IoU (Jaccard)", "TP / (TP + FP + FN)", "how much do predicted and true coral overlap? (main metric)"],
+              ["Dice", "2TP / (2TP + FP + FN)", "how similar are the two masks? (always ≥ IoU)"],
+              ["Precision", "TP / (TP + FP)", "of the pixels called coral, how many really are?"],
+              ["Recall", "TP / (TP + FN)", "of the real coral, how much was found?"],
+              ["Specificity", "TN / (TN + FP)", "of the real background, how much was kept as background?"],
+              ["Accuracy", "(TP + TN) / all", "of all pixels, how many are right? (misleading here)"]], [3.0, 4.2, 9.8], size=9)
+    sub(d, "A4b. All formulas used in the project")
+    table(d, [["Quantity", "Formula", "Notes"],
+              ["TP / FP / FN / TN", "TP: pred 1 & true 1; FP: pred 1 & true 0; FN: pred 0 & true 1; TN: pred 0 & true 0",
+               "counted on labelled pixels only (id 0 ignored)"],
+              ["IoU (Jaccard)", "IoU = TP / (TP + FP + FN) = |P ∩ G| / |P ∪ G|", "0 = no overlap, 1 = perfect"],
+              ["Dice (F1)", "Dice = 2TP / (2TP + FP + FN) = 2|P ∩ G| / (|P| + |G|)", "harmonic mean of precision and recall"],
+              ["Dice ↔ IoU", "Dice = 2·IoU / (1 + IoU);  IoU = Dice / (2 − Dice)", "so Dice ≥ IoU; largest gap 0.172 at IoU = √2 − 1 ≈ 0.414"],
+              ["Precision", "TP / (TP + FP)", "1 − precision = share of false alarms"],
+              ["Recall (sensitivity)", "TP / (TP + FN)", "1 − recall = share of coral missed"],
+              ["Specificity", "TN / (TN + FP)", "share of background kept as background"],
+              ["Accuracy", "(TP + TN) / (TP + FP + FN + TN)", "dominated by TN when background is large"],
+              ["F1 from precision P and recall R", "F1 = 2PR / (P + R)", "equals Dice for binary masks"],
+              ["BCE loss", "L_BCE = −(1/N) Σ [ y·log σ(z) + (1 − y)·log(1 − σ(z)) ]", "z = logit, σ = sigmoid, N = labelled pixels"],
+              ["Soft Dice loss", "L_Dice = 1 − (2 Σ p·y + s) / (Σ p + Σ y + s)", "p = σ(z) probabilities, s = 1 smoothing"],
+              ["Jaccard (IoU) loss", "L_IoU = 1 − Σ p·y / (Σ p + Σ y − Σ p·y)", "always ≥ Dice loss (stricter)"],
+              ["Training loss used", "L = L_BCE + 1.0 × L_Dice", "BCE: per-pixel gradients; Dice: overlap"],
+              ["Sigmoid and threshold", "σ(z) = 1 / (1 + e^(−z));  coral if σ(z) ≥ t", f"t = {TUNE[FINAL]['best_threshold']:.2f} for the final model"],
+              ["Coverage %", "coverage = coral pixels / all pixels × 100", "shown by the app (pixels, no physical area)"],
+              ["Coverage error", "(1/n) Σ | predicted coverage − true coverage |", "in percentage points, over the n test images"],
+              ["Per-image mean", "metric = (1/n) Σ metric(image i)", "every image counts equally (the headline numbers)"],
+              ["Pooled", "metric from TP, FP, FN, TN summed over all images", "large-coral images weigh more"],
+              ["Conv output size", "Output = ⌊(N − K + 2P) / S⌋ + 1", "transposed conv: (N − 1)·S − 2P + K"]],
+          [3.6, 7.6, 5.8], size=8)
+    c = CONF
+    para(d, f"Worked example (final model, all test pixels pooled): TP = {c['tp']:,}, FP = {c['fp']:,}, FN = {c['fn']:,}, "
+         f"TN = {c['tn']:,}. IoU = {c['tp']:,} / ({c['tp']:,} + {c['fp']:,} + {c['fn']:,}) = "
+         f"{c['tp'] / (c['tp'] + c['fp'] + c['fn']):.3f}; Dice = 2·IoU / (1 + IoU) = "
+         f"{2 * c['tp'] / (2 * c['tp'] + c['fp'] + c['fn']):.3f}; accuracy = (TP + TN) / all = "
+         f"{(c['tp'] + c['tn']) / sum(c.values()):.3f}.", size=9.5, after=4)
+
+    sub(d, "A5. Final results (test set, 473 images, per-image mean)")
+    rows = [["Metric", "Otsu", "Standard U-Net", "ResNet34-U-Net (final)"]]
+    for k, lab in (("iou", "IoU"), ("dice", "Dice"), ("precision", "Precision"), ("recall", "Recall"),
+                   ("specificity", "Specificity"), ("accuracy", "Accuracy")):
+        rows.append([lab, f"{B[k]['mean']:.3f}", f"{m('unet', k):.3f}", f"{m('resnet34_unet', k):.3f}"])
+    rows.append(["Coverage error (pp)", f"{COV['baseline']:.1f}", f"{COV['unet']:.1f}", f"{COV['resnet34_unet']:.1f}"])
+    table(d, rows, [4.4, 3.6, 4.2, 4.8], size=9)
+    image(d, iou_chart(), 11.0, "Test IoU per method (mean over 473 images, higher is better).")
+    para(d, f"Coverage error = mean |predicted coral % − true coral %| per image: the final model is off by {COV['resnet34_unet']:.1f} "
+         "percentage points on average. Accuracy looks high for every method because background dominates: a model that never "
+         f"predicts coral already scores {T['all_background_accuracy']['per_image_mean']:.3f}.", size=10, after=4)
+
+    sub(d, "A6. Post-processing, deployment and speed")
+    table(d, [["Component", "Description"],
+              ["Activation", "sigmoid (probability per pixel)"],
+              ["Threshold", f"{TUNE[FINAL]['best_threshold']:.2f} (tuned on validation)"],
+              ["Morphology", "optional opening (removes specks) / closing (fills holes)"],
+              ["Small-region removal", "optional minimum region size"],
+              ["Region analysis", "connected components: count and largest region (pixels)"],
+              ["Frontend / hosting", "Streamlit, on Streamlit Community Cloud" + (f": {APP_URL}" if APP_URL else "")],
+              ["Speed per image", f"CPU {EFF[FINAL]['cpu_latency_ms_median']:.0f} ms, RTX 2050 GPU {T['gpu_latency_ms_median_end_to_end'][FINAL]:.0f} ms (median)"]],
+          [4.4, 12.6], size=9)
+    bl(d, "App features: ", "JPG/PNG upload with type and size checks; 4 sample images; original image and coloured overlay side "
+       "by side with an opacity slider; binary mask with a legend; coral coverage %, background %, number of regions, largest "
+       "region, inference time; PNG mask download; a note that it measures visible coral, not coral health.")
+
+    sub(d, "A7. Complete pipeline")
+    steps = [("1. Dataset", f"CoralscapesV2, {tot:,} images"),
+             ("2. Exploration and validation", "file checks (PASS), class distribution, leakage check between splits"),
+             ("3. Preprocessing", "binary masks (alive + bleached = 1), ignore unlabeled, resize, normalise"),
+             ("4. Splits", f"official: train {n['train'] / tot:.2%}, validation {n['validation'] / tot:.2%}, test {n['test'] / tot:.2%}"),
+             ("5. Augmentation", "flips, rotation, crop/scale, brightness, colour jitter (train only)"),
+             ("6. Models", "Otsu baseline, standard U-Net (scratch), ResNet34-U-Net (ImageNet)"),
+             ("7. Training", "Adam, BCE + Dice, 40-epoch budget, scheduler, early stopping"),
+             ("8. Validation and selection", "compare IoU, tune threshold, select the best checkpoint and model"),
+             ("9. Final test evaluation", f"IoU {m(FINAL, 'iou'):.3f}, Dice {m(FINAL, 'dice'):.3f} on 473 unseen test images"),
+             ("10. Post-processing", "mask, connected components, coverage %"),
+             ("11. Deployment", "Streamlit Cloud: live prediction and visualisation" + (f" ({APP_URL})" if APP_URL else ""))]
+    table(d, [["Step", "What happens"]] + [list(x) for x in steps], [5.0, 12.0], size=9)
+    para(d, "Note for the discussion: the U-Net and the ResNet34-U-Net share the same training settings; they differ in the "
+         "encoder (random vs ImageNet ResNet34) and therefore in input normalisation. Otsu is a classical baseline with no "
+         "training, optimiser or epochs.", size=10, italic=True, color=MUTED, after=2)
+    KEEP_TABLES = False
 
 
 def glossary_page(d, lang: str) -> None:

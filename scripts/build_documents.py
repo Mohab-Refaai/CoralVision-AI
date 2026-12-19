@@ -534,6 +534,9 @@ def technical_summary(d) -> None:
               ["Standard U-Net", "encoder + bottleneck + decoder + skip connections", "no (from scratch)", f"{EFF['unet']['params']:,}"],
               ["ResNet34-U-Net (final)", "ResNet34 encoder + U-Net decoder (5 up-steps)", "ImageNet", f"{EFF['resnet34_unet']['params']:,}"]],
           [4.0, 7.0, 3.0, 3.0], size=9)
+    image(d, F / "architecture_overview.png", 17.0, "Figure A1. The three methods on the same test photo, with the masks each one "
+          "actually produced. Otsu: real histogram and threshold of this image. U-Net and ResNet34-U-Net: layer shapes as measured "
+          "in the code (C × H × W).")
 
     sub(d, "A3. Training hyperparameters")
     table(d, [["Hyperparameter", "Otsu", "Standard U-Net", "ResNet34-U-Net"],

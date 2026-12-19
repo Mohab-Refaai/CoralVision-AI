@@ -225,3 +225,83 @@ if ck_unet.exists() and (raw / "data").exists():                       # WHAT: b
 else:
     print("needs checkpoints/bce_dice/best.pt and the raw dataset (local only); see reports/figures/qualitative_predictions.png")  # WHAT: explain the fallback | WHY: the notebook still runs on a GitHub copy
 '''
+
+CONFUSION_CODE = r'''
+base = json.loads((ROOT / "reports" / "baseline" / "test_summary.json").read_text())   # WHAT: load the baseline's saved test results | WHY: it holds the baseline's pooled TP/FP/FN/TN
+res = json.loads((ROOT / "reports" / "test_results.json").read_text())                 # WHAT: load the U-Net and ResNet34 test results | WHY: they hold both models' pooled counts
+conf = {"Otsu baseline": base["pooled_confusion"],                                     # WHAT: baseline counts summed over all 473 test images | WHY: the classical reference
+        "U-Net (scratch)": res["test_pooled_confusion"]["unet"],                       # WHAT: standard U-Net counts | WHY: second model
+        "ResNet34-U-Net (final)": res["test_pooled_confusion"]["resnet34_unet"]}       # WHAT: final model counts | WHY: the model used in the app
+
+print(f"{'':24s} {'TP':>13s} {'FP':>13s} {'FN':>13s} {'TN':>13s}")                    # WHAT: print the table header | WHY: one column per outcome
+for name, c in conf.items():                                                           # WHAT: loop over the three methods | WHY: one row each
+    total = sum(c.values())                                                            # WHAT: number of labelled test pixels | WHY: to turn counts into percentages
+    print(f"{name:24s} " + " ".join(f"{c[k]:>13,}" for k in ("tp", "fp", "fn", "tn")))  # WHAT: print the four pixel counts | WHY: the raw confusion matrix
+    print(f"{'':24s} " + " ".join(f"{c[k] / total:>13.1%}" for k in ("tp", "fp", "fn", "tn")))  # WHAT: print them as % of all labelled pixels | WHY: easier to compare methods
+
+for name, c in conf.items():                                                           # WHAT: recompute the metrics from the pooled counts | WHY: shows how every metric comes from TP/FP/FN/TN
+    tp, fp, fn, tn = c["tp"], c["fp"], c["fn"], c["tn"]                                # WHAT: unpack the four counts | WHY: shorter formulas below
+    iou = tp / (tp + fp + fn)                                                          # WHAT: IoU = TP / (TP + FP + FN) | WHY: overlap ÷ union, our main metric
+    dice = 2 * tp / (2 * tp + fp + fn)                                                 # WHAT: Dice = 2TP / (2TP + FP + FN) | WHY: the second overlap metric
+    acc = (tp + tn) / (tp + fp + fn + tn)                                              # WHAT: accuracy = (TP + TN) / all | WHY: dominated by the large TN count
+    print(f"{name:24s} pooled IoU {iou:.3f} | Dice {dice:.3f} | accuracy {acc:.3f} | precision {tp / (tp + fp):.3f} | recall {tp / (tp + fn):.3f}")  # WHAT: print the pooled metrics | WHY: must equal the saved pooled values
+
+fig, ax = plt.subplots(1, 3, figsize=(15, 4))                                          # WHAT: three heat maps side by side | WHY: compare the three methods at a glance
+for a, (name, c) in zip(ax, conf.items()):                                             # WHAT: one panel per method | WHY: same layout for each
+    m = np.array([[c["tn"], c["fp"]], [c["fn"], c["tp"]]], dtype=float)                # WHAT: 2 x 2 matrix: rows = truth, columns = prediction | WHY: the standard confusion-matrix layout
+    a.imshow(m / m.sum(), cmap="Blues", vmin=0, vmax=0.9)                              # WHAT: colour each cell by its share of pixels | WHY: darker = more pixels
+    for i in range(2):                                                                 # WHAT: loop over the two truth rows | WHY: write a label in every cell
+        for j in range(2):                                                             # WHAT: loop over the two prediction columns | WHY: same
+            lab = [["TN", "FP"], ["FN", "TP"]][i][j]                                   # WHAT: the name of this cell | WHY: so the matrix explains itself
+            a.text(j, i, f"{lab}\n{m[i, j] / 1e6:.1f} M px\n{m[i, j] / m.sum():.1%}", ha="center", va="center",   # WHAT: write label, millions of pixels and % in the cell | WHY: exact numbers on the picture
+                   color="white" if m[i, j] / m.sum() > 0.45 else "black", fontsize=10)  # WHAT: white text on dark cells, black on light | WHY: readable numbers
+    a.set_xticks([0, 1], ["pred: not coral", "pred: coral"]); a.set_yticks([0, 1], ["true: not coral", "true: coral"])  # WHAT: name the axes | WHY: rows = truth, columns = prediction
+    a.set_title(name)                                                                  # WHAT: title = method name | WHY: know which panel is which
+plt.suptitle("test-set confusion matrices (all 473 images, labelled pixels only)"); plt.tight_layout(); plt.show()   # WHAT: add a title and display | WHY: the confusion matrix the project asks for
+'''
+
+TABLES_CODE = r'''
+import pandas as pd                                                                    # WHAT: import pandas | WHY: shows results as clean tables
+from IPython.display import display                                                    # WHAT: import Jupyter's display function | WHY: renders a DataFrame as a formatted table
+
+methods = {"Otsu baseline": base["per_image_mean"], "U-Net (scratch)": res["test_per_image"]["unet"],   # WHAT: per-image statistics of each method | WHY: mean, std and median per metric
+           "ResNet34-U-Net (final)": res["test_per_image"]["resnet34_unet"]}             # WHAT: the final model's per-image statistics | WHY: third column of the table
+pooled = {"Otsu baseline": base["pooled_metrics"], "U-Net (scratch)": res["test_pooled"]["unet"],      # WHAT: pooled metrics (all test pixels together) | WHY: the second way to aggregate
+          "ResNet34-U-Net (final)": res["test_pooled"]["resnet34_unet"]}                # WHAT: the final model's pooled metrics | WHY: third column of the table
+rows = []                                                                              # WHAT: list of table rows | WHY: becomes Table A
+for k, f in [("iou", "TP/(TP+FP+FN)"), ("dice", "2TP/(2TP+FP+FN)"), ("precision", "TP/(TP+FP)"),   # WHAT: each metric with its formula | WHY: definitions next to the numbers
+             ("recall", "TP/(TP+FN)"), ("specificity", "TN/(TN+FP)"), ("accuracy", "(TP+TN)/all")]:   # WHAT: the remaining metrics and formulas | WHY: all six metrics the project asks for
+    row = {"metric": k, "formula": f}                                                  # WHAT: start the row with name and formula | WHY: readable first columns
+    for name in methods:                                                               # WHAT: add each method's numbers | WHY: compare methods side by side
+        s = methods[name][k]                                                           # WHAT: per-image mean, std and median of this metric | WHY: how results vary between images
+        row[f"{name}: mean ± std"] = f"{s['mean']:.3f} ± {s['std']:.3f}"              # WHAT: mean ± standard deviation over the 473 images | WHY: the headline number and its spread
+        row[f"{name}: median"] = round(s["median"], 3)                                 # WHAT: median over the images | WHY: robust to a few very bad or very good images
+        row[f"{name}: pooled"] = round(pooled[name][k], 3)                             # WHAT: metric over all pixels together | WHY: large-coral images weigh more here
+    rows.append(row)                                                                   # WHAT: add the finished row | WHY: build the table
+print("Table A: test metrics (473 images); per-image mean ± std, median, and pooled over all pixels")   # WHAT: table title | WHY: explains the three ways of aggregating
+display(pd.DataFrame(rows).set_index("metric"))                                        # WHAT: show Table A | WHY: the full results table
+
+cov = res["coverage_mae_pct_points"]                                                   # WHAT: mean absolute error of the coverage estimate per image | WHY: what the app's main number is worth
+print("Table B: coverage error (|predicted % - true %| per image, mean)")             # WHAT: table title | WHY: explains the metric
+display(pd.DataFrame([{"method": "Otsu baseline", "coverage error (pp)": round(cov["baseline"], 2)},   # WHAT: baseline coverage error | WHY: classical reference
+                      {"method": "U-Net (scratch)", "coverage error (pp)": round(cov["unet"], 2)},     # WHAT: standard U-Net coverage error | WHY: second model
+                      {"method": "ResNet34-U-Net (final)", "coverage error (pp)": round(cov["resnet34_unet"], 2)}]).set_index("method"))  # WHAT: final model coverage error | WHY: 3.4 points on average
+
+print("Table C: per-image mean IoU on each unseen test site")                         # WHAT: table title | WHY: generalisation to new locations
+display(pd.DataFrame([{"site": p["site"], "images": p["n_images"], "true coral %": round(p["gt_coverage_mean_pct"], 1),   # WHAT: site name, image count, average coral share | WHY: context for each site
+                       "Otsu IoU": round(p["baseline_iou"], 3), "U-Net IoU": round(p["unet_iou"], 3),             # WHAT: baseline and U-Net IoU on that site | WHY: compare per site
+                       "ResNet34 IoU": round(p["resnet34_unet_iou"], 3)} for p in res["per_site"]]).set_index("site"))  # WHAT: final model IoU on that site | WHY: it wins at every site
+
+per_img = pd.read_csv(ROOT / "reports" / "test_per_image_resnet34_unet.csv")          # WHAT: load the final model's per-image results | WHY: individual images, as the project asks
+coral = per_img[per_img["gt_coverage"] > 0.02].sort_values("iou")                      # WHAT: keep images with more than 2% coral, sorted by IoU | WHY: avoids empty images where IoU is trivially 0 or 1
+pick = coral.iloc[[len(coral) - 1, len(coral) * 3 // 4, len(coral) // 2, len(coral) // 4, 5]]   # WHAT: best, upper-quartile, median, lower-quartile and a poor image | WHY: a spread of cases
+tab = pick[["stem", "tp", "fp", "fn", "tn", "iou", "dice"]].copy()                     # WHAT: keep the counts and the two overlap scores | WHY: show how each score comes from the counts
+tab["2·IoU/(1+IoU)"] = 2 * tab["iou"] / (1 + tab["iou"])                               # WHAT: compute Dice from IoU with the formula | WHY: must equal the Dice column
+tab["Dice ≥ IoU"] = tab["dice"] >= tab["iou"]                                          # WHAT: check Dice is not below IoU | WHY: the project asks us to verify it per image
+tab["Dice − IoU"] = tab["dice"] - tab["iou"]                                           # WHAT: the gap between the two scores | WHY: largest at medium overlap, small near 0 and 1
+print("Table D: individual test images (final model)")                                 # WHAT: table title | WHY: per-image check of the identity
+display(tab.set_index("stem").round(3))                                                # WHAT: show Table D rounded to 3 decimals | WHY: readable
+gap = per_img["dice"] - per_img["iou"]                                                 # WHAT: Dice − IoU for all 473 images | WHY: find where the gap is largest
+print(f"largest Dice−IoU gap on the test set: {gap.max():.3f} at IoU {per_img.loc[gap.idxmax(), 'iou']:.3f} "   # WHAT: print the largest gap and the IoU where it occurs | WHY: answers 'when is the gap larger'?
+      f"(theory: maximum 0.172 at IoU = √2 − 1 ≈ 0.414)")                              # WHAT: print the theoretical maximum | WHY: our data matches the theory
+'''

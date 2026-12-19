@@ -16,8 +16,8 @@ from nbclient import NotebookClient
 import sys  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from notebook_code import CODE  # noqa: E402  (hand-commented cell code: WHAT | WHY on every line)
-from notebook_code_extra import (COMPARE_CODE, LOOP_CODE, RESNET_CODE, RESNET_TRAIN_CODE,  # noqa: E402
-                                 SIDE_CODE, THRESHOLD_CODE)
+from notebook_code_extra import (COMPARE_CODE, CONFUSION_CODE, LOOP_CODE, RESNET_CODE,  # noqa: E402
+                                 RESNET_TRAIN_CODE, SIDE_CODE, TABLES_CODE, THRESHOLD_CODE)
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "notebooks" / "CoralVision_AI_Walkthrough.ipynb"
@@ -321,7 +321,39 @@ step("18. Results on the test set",
      "«مفيش مرجان»، وبعدها صورة أفضل ووسط وأسوأ توقعات بألوان TP وFP وFN.",
      CODE[13])
 
-step("19. Standard U-Net vs ResNet34-U-Net: the full comparison",
+step("19. Test-set confusion matrices (TP, FP, FN, TN)",
+     "Prints the pooled TP / FP / FN / TN pixel counts (and %) over all 473 test images for Otsu, the standard U-Net and the "
+     "ResNet34-U-Net, recomputes IoU, Dice, accuracy, precision and recall from those counts, and draws the three matrices.",
+     "The project asks for the confusion matrix on the test set. Every metric is built from these four numbers, and the matrices "
+     "show WHY accuracy misleads: TN is by far the largest cell for every method.",
+     "A table of counts and % for the 3 methods (final model: TP 11.0%, FP 3.6%, FN 3.2%, TN 82.2%), then pooled metrics (final "
+     "IoU 0.617, Dice 0.763), then 3 heat maps.",
+     "بتطبع أعداد TP وFP وFN وTN (وكنسبة) على كل بكسلات الـ 473 صورة test للـ Otsu والـ U-Net والـ ResNet34، وبتحسب منها IoU وDice "
+     "والـ accuracy والـ precision والـ recall، وبترسم الـ 3 مصفوفات.",
+     "المشروع طالب الـ confusion matrix على الـ test. كل المقاييس مبنية من الأربع أرقام دول، والمصفوفات بتوضح ليه الـ accuracy مضللة: "
+     "الـ TN هو أكبر خانة بفرق كبير عند كل الطرق.",
+     "جدول أعداد ونسب للـ 3 طرق (الموديل النهائي: TP 11.0% وFP 3.6% وFN 3.2% وTN 82.2%)، وبعدها المقاييس المجمّعة (IoU 0.617 وDice "
+     "0.763 للنهائي)، وبعدها 3 خرايط ألوان.",
+     CONFUSION_CODE)
+
+step("20. Results tables",
+     "Shows four tables: (A) every metric with its formula as per-image mean ± std, median and pooled value for the 3 methods; "
+     "(B) coverage error; (C) IoU per unseen test site; (D) individual test images with TP/FP/FN/TN, IoU, Dice, the identity "
+     "2·IoU/(1+IoU) and the Dice − IoU gap; then the largest gap on the test set.",
+     "These are the official result tables of the project in one place, including the per-image IoU and Dice the project asks "
+     "for and the check of when IoU and Dice are close or far apart.",
+     "Table A (final IoU 0.522 ± 0.275, median 0.557, pooled 0.617), Table B (coverage error 40.9 / 12.5 / 3.4 points), Table C (5 "
+     "sites), Table D (5 images, the identity holds), and the largest gap 0.172 at IoU 0.414.",
+     "بتعرض 4 جداول: (A) كل مقياس بمعادلته كمتوسط ± انحراف ووسيط وقيمة مجمّعة للـ 3 طرق؛ (B) خطأ التغطية؛ (C) الـ IoU في كل مكان "
+     "غوص جديد؛ (D) صور test فردية فيها TP وFP وFN وTN والـ IoU والـ Dice والمعادلة 2·IoU/(1+IoU) والفرق بين Dice وIoU؛ وبعدها "
+     "أكبر فرق على الـ test.",
+     "دي جداول النتايج الرسمية للمشروع في مكان واحد، وفيها الـ IoU والـ Dice لصور فردية زي ما المشروع طالب، وإمتى الـ IoU والـ Dice "
+     "بيقربوا أو يبعدوا.",
+     "جدول A (IoU النهائي 0.522 ± 0.275، والوسيط 0.557، والمجمّع 0.617)، وجدول B (خطأ التغطية 40.9 و12.5 و3.4 نقطة)، وجدول C (5 "
+     "أماكن)، وجدول D (5 صور والمعادلة صحيحة)، وأكبر فرق 0.172 عند IoU 0.414.",
+     TABLES_CODE)
+
+step("21. Standard U-Net vs ResNet34-U-Net: the full comparison",
      "Prints one table comparing the two models on every axis: encoder, normalisation, parameters, size, training time, "
      "validation IoU before and after threshold tuning, test IoU / Dice / precision / recall, coverage error, CPU and GPU time.",
      "Answers 'why ResNet34?' with numbers: better on every quality metric AND faster on CPU, even with 3x the parameters.",
@@ -332,7 +364,7 @@ step("19. Standard U-Net vs ResNet34-U-Net: the full comparison",
      "جدول من 16 سطر (مثلًا IoU على الـ test 0.302 مقابل 0.522، ووقت الـ CPU 584 مقابل 369 ms)، وبعدها قاعدة الاختيار.",
      COMPARE_CODE)
 
-step("20. Both models on the same test image",
+step("22. Both models on the same test image",
      "Loads one test photo with its true mask, runs both trained models at their own tuned thresholds, prints their per-image "
      "IoU, Dice, precision and recall, and draws the ground truth next to both error maps.",
      "A direct visual comparison: you can see where the standard U-Net adds false alarms or misses coral compared with ResNet34.",
@@ -346,7 +378,7 @@ step("20. Both models on the same test image",
      SIDE_CODE)
 
 # 15 --------------------------------------------------------------------------------------------
-step("21. Inference with the final model + post-processing",
+step("23. Inference with the final model + post-processing",
      "Loads the final checkpoint, predicts the coral probability for the sample photo, thresholds it, measures coverage, regions "
      "and time, and draws the overlay and the mask.",
      "This is exactly what the web app does for every upload: same preprocessing, mask back at the original size, and the "
@@ -359,12 +391,12 @@ step("21. Inference with the final model + post-processing",
      CODE[14])
 
 md("""
-## 22. Deployment
+## 24. Deployment
 - `streamlit_app.py` is the web app: upload or sample → mask, overlay with opacity slider, legend, coverage %, regions,
-  inference time, PNG download. It uses the same `CoralPredictor` and `postprocess` as section 21.
+  inference time, PNG download. It uses the same `CoralPredictor` and `postprocess` as section 23.
 - Live: **https://coralvision-ai.streamlit.app** (CPU, about 0.2 s per image). Code: https://github.com/Mohab-Refaai/CoralVision-AI
 
-<div dir="rtl">الـ app (ملف streamlit_app.py) بيستخدم نفس الكود اللي في قسم 21 بالظبط، ومنشور على Streamlit Cloud ومتاح لأي حد على اللينك،
+<div dir="rtl">الـ app (ملف streamlit_app.py) بيستخدم نفس الكود اللي في قسم 23 بالظبط، ومنشور على Streamlit Cloud ومتاح لأي حد على اللينك،
 وبيشتغل على CPU في حوالي 0.2 ثانية للصورة.</div>
 """)
 
